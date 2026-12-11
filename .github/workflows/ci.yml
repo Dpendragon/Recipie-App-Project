@@ -137,5 +137,11 @@ jobs:
             echo "::warning::Chưa cấu hình secret RENDER_DEPLOY_HOOK_URL, bỏ qua bước deploy."
             exit 0
           fi
-          curl -fsS -X POST "$RENDER_DEPLOY_HOOK_URL"
-          echo "Đã yêu cầu Render deploy bản mới."
+          # Truyền ref để Render deploy đúng commit vừa qua CI, không phải commit mới nhất của nhánh.
+          # URL hook đã có "?key=..." nên nối thêm bằng "&".
+          case "$RENDER_DEPLOY_HOOK_URL" in
+            *\?*) SEP="&" ;;
+            *) SEP="?" ;;
+          esac
+          curl -fsS -X POST "${RENDER_DEPLOY_HOOK_URL}${SEP}ref=${GITHUB_SHA}" > /dev/null
+          echo "Đã yêu cầu Render deploy commit ${GITHUB_SHA}."
