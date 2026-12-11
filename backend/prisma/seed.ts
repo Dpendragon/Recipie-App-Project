@@ -8,6 +8,15 @@ import {
   NutritionCoverage,
 } from "../src/generated/prisma/client";
 
+// Giống src/prisma/prisma.service.ts: bật SSL khi seed lên MySQL cloud (vd Aiven).
+// DATABASE_SSL khác "true" thì giữ nguyên cách chạy local, không SSL.
+function buildSslOption() {
+  if (process.env.DATABASE_SSL !== "true") return undefined;
+
+  const ca = process.env.DATABASE_SSL_CA?.replace(/\\n/g, "\n");
+  return ca ? { ca, rejectUnauthorized: true } : { rejectUnauthorized: false };
+}
+
 const adapter = new PrismaMariaDb({
   host: process.env.DATABASE_HOST,
   port: process.env.DATABASE_PORT ? Number(process.env.DATABASE_PORT) : 3306,
@@ -15,6 +24,7 @@ const adapter = new PrismaMariaDb({
   password: process.env.DATABASE_PASSWORD,
   database: process.env.DATABASE_NAME,
   connectionLimit: 5,
+  ssl: buildSslOption(),
 });
 
 const prisma = new PrismaClient({ adapter });
