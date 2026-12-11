@@ -1,124 +1,135 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Recipe Finder — Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+API cho ứng dụng Recipe Finder: tài khoản, công thức, đánh giá, yêu thích, kế hoạch bữa ăn,
+danh sách mua sắm và dinh dưỡng. Cách cài đặt toàn bộ dự án xem ở [README gốc](../README.md).
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Công nghệ
 
-## Description
+| Thành phần | Dùng |
+| --- | --- |
+| Framework | NestJS 12 (TypeScript) |
+| Database | MySQL 8, truy cập qua Prisma 7 (adapter MariaDB) |
+| Xác thực | JWT (Passport), mật khẩu băm bằng bcrypt |
+| Kiểm tra dữ liệu vào | class-validator, class-transformer (`ValidationPipe` toàn cục) |
+| Dịch vụ ngoài | Spoonacular (công thức mở rộng, dinh dưỡng), Brevo (email OTP), Cloudinary (ảnh) |
+| Kiểm thử | Jest + ts-jest |
+| Lint / format | oxlint, Prettier |
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## Cấu trúc thư mục
 
-## Project setup
-
-```bash
-$ npm install
+```
+backend/
+├── prisma/
+│   ├── schema.prisma        # mô hình dữ liệu
+│   ├── migrations/          # lịch sử thay đổi cấu trúc database
+│   └── seed.ts              # dữ liệu mẫu
+├── prisma7.config.ts        # cấu hình Prisma CLI (đường dẫn schema, migration, seed)
+├── src/
+│   ├── main.ts              # khởi động server, ValidationPipe
+│   ├── app.module.ts        # gom các module
+│   ├── auth/                # đăng ký, đăng nhập, quên mật khẩu (OTP), JWT guard
+│   ├── recipes/             # công thức: tìm kiếm, phổ biến, chi tiết, tạo/sửa/xoá
+│   ├── ingredients/         # gợi ý tên nguyên liệu khi gõ
+│   ├── nutrition/           # tính dinh dưỡng cho công thức
+│   ├── reviews/             # đánh giá, chấm sao
+│   ├── favorites/           # công thức yêu thích
+│   ├── meal-plan/           # kế hoạch bữa ăn
+│   ├── shopping-items/      # danh sách mua sắm
+│   ├── media/               # upload ảnh lên Cloudinary
+│   ├── mailer/              # gửi email qua Brevo
+│   ├── prisma/              # PrismaService (kết nối database)
+│   ├── common/              # decorator @Public, @CurrentUser, DTO phân trang, tiện ích
+│   └── generated/prisma/    # Prisma Client sinh tự động (không commit)
+├── test/                    # test end-to-end
+├── Dockerfile
+└── .env.example
 ```
 
-## Compile and run the project
+Mỗi module theo mẫu của NestJS: `*.controller.ts` (nhận request), `*.service.ts` (xử lý nghiệp vụ),
+`dto/` (kiểm tra dữ liệu vào), `*.spec.ts` (unit test).
 
-```bash
-# development
-$ npm run start
+## Xác thực
 
-# watch mode
-$ npm run start:dev
+- `JwtAuthGuard` được đăng ký toàn cục: mọi route đều cần header `Authorization: Bearer <token>`.
+- Route không cần đăng nhập được đánh dấu `@Public()` (đăng ký, đăng nhập, quên mật khẩu, `GET /`).
+- Lấy người dùng hiện tại trong controller bằng `@CurrentUser()`.
+- Token lấy từ `POST /auth/login`, hạn dùng theo `JWT_EXPIRES_IN` (mặc định 30 ngày).
 
-# production mode
-$ npm run start:prod
-```
+## API
 
-## Run tests
+Công thức có hai nguồn: `LOCAL` (người dùng đăng) và `SPOONACULAR`; các endpoint theo công thức nhận
+tham số `source` để phân biệt.
 
-```bash
-# unit tests
-$ npm run test
+| Nhóm | Method | Đường dẫn | Mô tả |
+| --- | --- | --- | --- |
+| Hệ thống | GET | `/` | Kiểm tra server còn chạy (public) |
+| Auth | POST | `/auth/register` | Đăng ký (public) |
+| | POST | `/auth/login` | Đăng nhập, trả `accessToken` (public) |
+| | POST | `/auth/forgot-password` | Gửi mã OTP về email (public) |
+| | POST | `/auth/verify-reset-otp` | Xác nhận OTP, trả `resetToken` (public) |
+| | POST | `/auth/reset-password` | Đặt mật khẩu mới (public) |
+| | GET | `/auth/profile` | Thông tin người dùng hiện tại |
+| Công thức | GET | `/recipes/search` | Tìm theo tên, nguyên liệu, chế độ ăn |
+| | GET | `/recipes/popular` | Công thức phổ biến |
+| | GET | `/recipes/mine` | Công thức của tôi |
+| | GET | `/recipes/:id` | Chi tiết công thức |
+| | POST | `/recipes` | Tạo công thức |
+| | PATCH | `/recipes/:id` | Sửa công thức của mình |
+| | DELETE | `/recipes/:id` | Xoá công thức của mình |
+| Nguyên liệu | GET | `/ingredients/autocomplete` | Gợi ý tên nguyên liệu |
+| Đánh giá | GET | `/recipes/:id/reviews` | Danh sách đánh giá + điểm trung bình |
+| | POST | `/recipes/:id/reviews` | Tạo hoặc sửa đánh giá của mình |
+| | DELETE | `/recipes/:id/reviews` | Xoá đánh giá của mình |
+| | GET | `/reviews/mine` | Đánh giá tôi đã viết |
+| Yêu thích | GET / POST | `/favorites` | Danh sách / thêm yêu thích |
+| | DELETE | `/favorites/:id` | Bỏ yêu thích |
+| Kế hoạch | GET / POST | `/meal-plan` | Xem theo khoảng ngày / thêm món |
+| | PATCH / DELETE | `/meal-plan/:id` | Sửa / xoá món trong kế hoạch |
+| Mua sắm | GET / POST | `/shopping-items` | Danh sách / thêm mục |
+| | POST | `/shopping-items/from-recipe/:id` | Thêm nguyên liệu của một công thức |
+| | PATCH / DELETE | `/shopping-items/:id` | Sửa (đánh dấu đã mua) / xoá |
+| Ảnh | POST | `/media/images` | Upload ảnh món ăn (multipart, tối đa 5 MB) |
 
-# e2e tests
-$ npm run test:e2e
+## Lệnh thường dùng
 
-# test coverage
-$ npm run test:cov
-```
+Chạy trong thư mục `backend/`.
 
-## Deployment
+| Lệnh | Việc |
+| --- | --- |
+| `npm run start:dev` | Chạy server, tự khởi động lại khi sửa code (http://localhost:3000) |
+| `npm run build` | Build ra `dist/` |
+| `npm run start:prod` | Chạy bản đã build |
+| `npm run lint` | Kiểm tra code bằng oxlint |
+| `npm run format` | Định dạng code bằng Prettier |
+| `npm test` | Chạy unit test |
+| `npm run test:cov` | Unit test + báo cáo độ phủ (thư mục `coverage/`) |
+| `npm run test:e2e` | Test end-to-end |
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+**Prisma**
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+| Lệnh | Việc |
+| --- | --- |
+| `npx prisma generate` | Sinh lại Prisma Client sau khi sửa `schema.prisma` hoặc sau khi clone |
+| `npx prisma migrate dev --name <ten>` | Tạo migration mới từ thay đổi trong schema |
+| `npx prisma migrate deploy` | Áp các migration còn thiếu (dùng khi deploy) |
+| `npx prisma db seed` | Nạp dữ liệu mẫu (xoá dữ liệu cũ trong các bảng) |
+| `npx prisma studio` | Xem và sửa dữ liệu bằng giao diện web |
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+Tài khoản mẫu sau khi seed: `nguyenvana@gmail.com` / `password` (các tài khoản khác trong `prisma/seed.ts`
+dùng chung mật khẩu này).
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+## Biến môi trường
 
-## Observability
+Sao chép `.env.example` thành `.env` rồi điền giá trị. Ý nghĩa từng biến được ghi ngay trong
+`.env.example` và ở mục 5 của [README gốc](../README.md).
 
-In production applications, observability is essential for understanding how your system behaves, detecting issues early, and maintaining reliable performance.
+## Unit test
 
-[NestJS Observe](https://observe.nestjs.com) automatically instruments your NestJS application, giving you deep visibility into your system with minimal setup:
+Test nằm cạnh code, đặt tên `*.spec.ts`. Prisma được giả lập (mock) nên chạy test không cần database.
+Pipeline CI chạy `npm run test:cov` ở mọi Pull Request và lưu báo cáo độ phủ thành artifact.
 
-- **Distributed tracing:** Follow requests across services and understand how they flow through your system.
-- **Waterfall analysis:** Visualize request execution and identify slow operations, bottlenecks, and unexpected delays.
-- **Performance analysis:** Analyze application performance in real time and quickly pinpoint areas that need optimization.
-- **Metrics:** Track key application and infrastructure metrics to understand system health and performance trends.
-- **Logging:** Centralize and correlate logs with traces and other telemetry to make debugging easier.
-- **Error tracking:** Detect errors quickly and investigate their root causes with the surrounding context.
-- **SLA monitoring:** Track service-level objectives and identify when your application is approaching or exceeding defined thresholds.
-- **Alarms and alerts:** Set up alerts for critical errors, performance degradation, SLA violations, and other anomalies so your team can react quickly.
+## Docker
 
-To add it to this project:
-
-```bash
-$ npm install @nestjs/observe
-```
-
-Then follow the [setup guide](https://docs.nestjs.com/observability/overview) - it takes a single import and an app key.
-
-The free plan needs no payment details and covers 300,000 events a month. You can also browse the [live demo](https://www.observe-demo.nestjs.com/dashboard) first - the whole dashboard over a busy service's data, with nothing to install.
-
-## Resources
-
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Auto-instrument your application with [NestJS Observe](https://observe.nestjs.com). Distributed tracing, metrics, and logging made easy. Error tracking and performance monitoring for your NestJS applications.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+`Dockerfile` build backend thành image chạy được ở mọi nơi; khi khởi động, container tự chạy
+`prisma migrate deploy` rồi mới chạy server. Chạy kèm MySQL trên máy bằng `docker compose` ở thư mục gốc,
+xem mục 8 của [README gốc](../README.md).
