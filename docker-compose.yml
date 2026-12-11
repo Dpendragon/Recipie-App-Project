@@ -1,0 +1,42 @@
+# Chạy backend + MySQL bằng Docker trên máy:  docker compose up -d --build
+# Các biến khác (JWT_SECRET, Cloudinary, Brevo...) đọc từ backend/.env;
+# riêng phần database bị ghi đè để backend nối vào container "db".
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:-recipe_root}
+      MYSQL_DATABASE: recipe_finder
+    # Cổng 3307 trên máy để không đụng MySQL cài sẵn (3306).
+    ports:
+      - "3307:3306"
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-p${DB_ROOT_PASSWORD:-recipe_root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  backend:
+    build: ./backend
+    # Lỡ database chưa sẵn sàng thì migration lỗi và container dừng; tự chạy lại.
+    restart: on-failure
+    env_file: ./backend/.env
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: "3306"
+      DATABASE_USER: root
+      DATABASE_PASSWORD: ${DB_ROOT_PASSWORD:-recipe_root}
+      DATABASE_NAME: recipe_finder
+      DATABASE_URL: mysql://root:${DB_ROOT_PASSWORD:-recipe_root}@db:3306/recipe_finder
+      DATABASE_SSL: "false"
+      PORT: "3000"
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db-data:
