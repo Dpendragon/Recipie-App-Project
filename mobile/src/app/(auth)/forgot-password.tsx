@@ -126,7 +126,9 @@ export default function ForgotPasswordScreen() {
     } catch (error) {
       const code = getApiErrorCode(error);
       if (code === 'OTP_WRONG') {
-        setOtpError('Mã không đúng');
+        // Server gửi kèm số lần thử còn lại trong message.
+        const message = getApiErrorMessage(error);
+        setOtpError(message.startsWith('Mã xác nhận') ? message : 'Mã không đúng');
       } else if (code === 'OTP_EXPIRED') {
         setOtpExpired(true);
         setOtpError('Mã OTP đã hết hạn');
