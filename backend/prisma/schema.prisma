@@ -24,6 +24,12 @@ enum MealSlot {
   DINNER    @map("dinner")
 }
 
+// Vai trò tài khoản. ADMIN quản lý người dùng và kiểm duyệt nội dung.
+enum Role {
+  USER
+  ADMIN
+}
+
 // Mức độ đầy đủ của thông tin dinh dưỡng.
 enum NutritionCoverage {
   FULL
@@ -38,6 +44,7 @@ model User {
   resetVersion Int       @default(0) @map("reset_version")
   name         String?   @db.VarChar(100)
   avatarUrl    String?   @map("avatar_url") @db.VarChar(500)
+  role         Role      @default(USER)
   createdAt    DateTime  @default(now()) @map("created_at")
   updatedAt    DateTime  @updatedAt @map("updated_at")
   deletedAt    DateTime? @map("deleted_at")

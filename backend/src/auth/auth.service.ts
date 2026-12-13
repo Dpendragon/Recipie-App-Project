@@ -39,6 +39,7 @@ const PUBLIC_USER_SELECT = {
   email: true,
   name: true,
   avatarUrl: true,
+  role: true,
   createdAt: true,
 } as const;
 
@@ -123,6 +124,7 @@ export class AuthService {
         email: activeUser.email,
         name: activeUser.name,
         avatarUrl: activeUser.avatarUrl,
+        role: activeUser.role,
       },
     };
   }

@@ -6,6 +6,7 @@ import {
   RecipeSource,
   MealSlot,
   NutritionCoverage,
+  Role,
 } from "../src/generated/prisma/client";
 
 // Giống src/prisma/prisma.service.ts: bật SSL khi seed lên MySQL cloud (vd Aiven).
@@ -59,7 +60,9 @@ async function seedUsers() {
       { id: 5, email: 'vominhe@gmail.com', passwordHash, name: 'Võ Minh E', avatarUrl: null, createdAt: new Date('2025-03-01T07:40:00Z'), updatedAt: new Date('2025-03-01T07:40:00Z'), deletedAt: null },
       { id: 6, email: 'buivang@gmail.com', passwordHash, name: 'Bùi Văn G', avatarUrl: null, createdAt: new Date('2025-03-18T19:10:00Z'), updatedAt: new Date('2025-04-02T09:00:00Z'), deletedAt: null },
       { id: 7, email: 'dangthif@gmail.com', passwordHash, name: 'Đặng Thị F', avatarUrl: null, createdAt: new Date('2025-04-05T13:00:00Z'), updatedAt: new Date('2025-06-01T10:00:00Z'), deletedAt: new Date('2025-06-01T10:00:00Z') },
-      { id: 8, email: 'hothih@gmail.com', passwordHash, name: null, avatarUrl: null, createdAt: new Date('2025-04-22T08:50:00Z'), updatedAt: new Date('2025-04-22T08:50:00Z'), deletedAt: null }
+      { id: 8, email: 'hothih@gmail.com', passwordHash, name: null, avatarUrl: null, createdAt: new Date('2025-04-22T08:50:00Z'), updatedAt: new Date('2025-04-22T08:50:00Z'), deletedAt: null },
+      // Tài khoản quản trị (RBAC). Các tài khoản trên nhận role USER mặc định.
+      { id: 9, email: 'admin@gmail.com', passwordHash, name: 'Quản trị viên', avatarUrl: null, role: Role.ADMIN, createdAt: new Date('2025-01-01T08:00:00Z'), updatedAt: new Date('2025-01-01T08:00:00Z'), deletedAt: null }
     ],
   });
 }
