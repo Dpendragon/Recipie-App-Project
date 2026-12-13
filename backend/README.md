@@ -55,6 +55,14 @@ Mỗi module theo mẫu của NestJS: `*.controller.ts` (nhận request), `*.ser
 - Lấy người dùng hiện tại trong controller bằng `@CurrentUser()`.
 - Token lấy từ `POST /auth/login`, hạn dùng theo `JWT_EXPIRES_IN` (mặc định 30 ngày).
 
+## Phân quyền (USER / ADMIN)
+
+- Mỗi tài khoản có cột `role`: `USER` (mặc định) hoặc `ADMIN`. Không đăng ký được tài khoản ADMIN qua `/auth/register`.
+- Route chỉ dành cho admin gắn `@Roles(Role.ADMIN)`. `RolesGuard` toàn cục chạy sau `JwtAuthGuard`, sai vai trò thì trả `403`.
+- Vai trò đọc từ database ở mỗi request (không ghi vào JWT), nên đổi vai trò có hiệu lực ngay, không cần đăng nhập lại.
+- Admin không tự đổi được vai trò của mình, và không hạ được admin cuối cùng (`400`).
+- Tài khoản quản trị mẫu (sau khi seed): `admin@gmail.com` / `password`.
+
 ## API
 
 Công thức có hai nguồn: `LOCAL` (người dùng đăng) và `SPOONACULAR`; các endpoint theo công thức nhận
@@ -89,6 +97,11 @@ tham số `source` để phân biệt.
 | | POST | `/shopping-items/from-recipe/:id` | Thêm nguyên liệu của một công thức |
 | | PATCH / DELETE | `/shopping-items/:id` | Sửa (đánh dấu đã mua) / xoá |
 | Ảnh | POST | `/media/images` | Upload ảnh món ăn (multipart, tối đa 5 MB) |
+| Quản trị (ADMIN) | GET | `/admin/users?q=&cursor=&limit=` | Danh sách người dùng, tìm theo tên/email |
+| | PATCH | `/admin/users/:id/role` | Đổi vai trò, body `{ "role": "ADMIN" \| "USER" }` |
+| | GET | `/admin/reviews?cursor=&limit=` | Đánh giá mới nhất để kiểm duyệt |
+| | DELETE | `/admin/reviews/:id` | Xoá một đánh giá bất kỳ |
+| | DELETE | `/admin/recipes/:id` | Xoá một công thức bất kỳ |
 
 ## Lệnh thường dùng
 
