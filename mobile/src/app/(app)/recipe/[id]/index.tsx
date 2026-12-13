@@ -21,7 +21,10 @@ import { Toast } from '@/components/common/Toast';
 import { icons, type IconAsset } from '@/constants/assets';
 import { fontSize, spacing } from '@/constants/layout';
 import { colors, fonts, radius } from '@/constants/theme';
+import { DeleteRecipeDialog } from '@/components/recipe/DeleteRecipeDialog';
+import { useAuth } from '@/hooks/useAuth';
 import { useCurrentUserId } from '@/hooks/useCurrentUserId';
+import { removeRecipe as removeRecipeAsAdmin } from '@/services/api/adminApi';
 import { useNetwork } from '@/hooks/useNetwork';
 import { useToast } from '@/hooks/useToast';
 import { getById } from '@/services/api/recipeApi';
@@ -252,6 +255,9 @@ export default function RecipeDetailScreen() {
   const [addingToShopping, setAddingToShopping] = useState(false);
   const [mealPlanRecipe, setMealPlanRecipe] = useState<MealPlanRecipe | null>(null);
   const [removingStale, setRemovingStale] = useState(false);
+  const { isAdmin } = useAuth();
+  const [moderating, setModerating] = useState(false);
+  const [deletingRecipe, setDeletingRecipe] = useState(false);
 
   // Đổi mạng cũng tải lại: mất mạng thì chuyển sang bản lưu trên máy,
   // có mạng lại thì lấy dữ liệu mới nhất và làm mới bản lưu đó.
@@ -466,6 +472,31 @@ export default function RecipeDetailScreen() {
     }
   };
 
+  // Admin xem công thức LOCAL của người khác (bản từ server, không phải bản lưu
+  // trên máy): được xoá để kiểm duyệt. Công thức của chính mình thì xoá ở "Công thức của tôi".
+  const canModerate =
+    isAdmin &&
+    data?.origin === 'network' &&
+    source === 'LOCAL' &&
+    typeof userId === 'number' &&
+    data.recipe.author?.id !== userId;
+
+  const moderateDelete = async () => {
+    if (!id) return;
+    setDeletingRecipe(true);
+    try {
+      await removeRecipeAsAdmin(id);
+      setModerating(false);
+      Alert.alert('Đã xoá công thức', 'Công thức đã được gỡ khỏi cộng đồng.');
+      router.back();
+    } catch (error) {
+      setModerating(false);
+      showToast(getApiErrorMessage(error), 'error');
+    } finally {
+      setDeletingRecipe(false);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
       <View style={styles.header}>
@@ -545,8 +576,17 @@ export default function RecipeDetailScreen() {
           addingToShopping={addingToShopping}
           onAddToShopping={() => void addToShopping()}
           onAddToMealPlan={openMealPlan}
+          onModerateDelete={canModerate ? () => setModerating(true) : undefined}
         />
       ) : null}
+
+      <DeleteRecipeDialog
+        visible={moderating}
+        title={data ? toViewRecipe(data).title : null}
+        deleting={deletingRecipe}
+        onCancel={() => setModerating(false)}
+        onConfirm={() => void moderateDelete()}
+      />
 
       <AddToMealPlanSheet
         recipe={mealPlanRecipe}
@@ -574,6 +614,8 @@ type RecipeBodyProps = {
   addingToShopping: boolean;
   onAddToShopping: () => void;
   onAddToMealPlan: () => void;
+  // Chỉ có khi ADMIN xem công thức LOCAL của người khác: hiện nút xoá kiểm duyệt.
+  onModerateDelete?: () => void;
 };
 
 function RecipeBody({
@@ -588,6 +630,7 @@ function RecipeBody({
   addingToShopping,
   onAddToShopping,
   onAddToMealPlan,
+  onModerateDelete,
 }: RecipeBodyProps) {
   const authorName = recipe.author?.name?.trim();
   const rating = recipe.rating;
@@ -861,6 +904,15 @@ function RecipeBody({
         />
         {isCached ? <Text style={styles.needNetwork}>Cần kết nối mạng</Text> : null}
       </View>
+
+      {onModerateDelete ? (
+        <View style={styles.moderation}>
+          <Text style={styles.moderationNote}>
+            Bạn đang xem công thức của người khác với quyền quản trị.
+          </Text>
+          <ActionButton title="Xoá (kiểm duyệt)" variant="danger" onPress={onModerateDelete} />
+        </View>
+      ) : null}
     </ScrollView>
   );
 }
@@ -885,6 +937,15 @@ function NutritionMetric({ value, label }: { value: string; label: string }) {
 
 const styles = StyleSheet.create({
   staleFavorite: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
+  moderation: {
+    gap: 10,
+    padding: 16,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  moderationNote: { fontFamily: fonts.regular, fontSize: fontSize.xs, color: colors.textMid },
   safe: { flex: 1, backgroundColor: colors.background },
 
   header: {
