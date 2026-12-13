@@ -13,17 +13,14 @@ export function useIngredientAutocomplete(query: string) {
   const debounced = useDebouncedValue(typed, DEBOUNCE_MS);
 
   const [suggestions, setSuggestions] = useState<Ingredient[]>([]);
-  const [loading, setLoading] = useState(false);
+
+  // Từ khoá đã gửi đi gần nhất; loading suy ra từ đây thay vì setState trong effect.
+  const [settledQuery, setSettledQuery] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!debounced) {
-      setSuggestions([]);
-      setLoading(false);
-      return;
-    }
+    if (!debounced) return;
 
     const controller = new AbortController();
-    setLoading(true);
     autocompleteIngredients(debounced, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setSuggestions(result);
@@ -32,12 +29,13 @@ export function useIngredientAutocomplete(query: string) {
         if (!isCancel(error)) setSuggestions([]);
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted) setSettledQuery(debounced);
       });
 
     return () => controller.abort();
   }, [debounced]);
 
+  const loading = debounced !== '' && settledQuery !== debounced;
   // Xoá hết chữ thì ẩn gợi ý ngay
-  return { suggestions: typed ? suggestions : [], loading };
+  return { suggestions: typed && debounced ? suggestions : [], loading };
 }

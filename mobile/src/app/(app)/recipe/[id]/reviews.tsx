@@ -126,6 +126,8 @@ export default function RecipeReviewsScreen() {
   }, [id, source]);
 
   useEffect(() => {
+    // loadFirstPage chỉ setState sau await (không đồng bộ), rule báo nhầm.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     void loadFirstPage();
   }, [loadFirstPage]);
 

@@ -16,9 +16,8 @@ export function useHomeFeed() {
   const [reloadKey, setReloadKey] = useState(0); 
 
   useEffect(() => {
+    // Trạng thái 'loading' đã có sẵn ở lần đầu; reload tự đặt lại trước khi tải.
     const controller = new AbortController();
-    setStatus('loading');
-    setError(null);
 
     getPopularRecipes(POPULAR_LIMIT, controller.signal)
       .then((response) => {
@@ -35,7 +34,11 @@ export function useHomeFeed() {
     return () => controller.abort(); // rời Trang chủ thì huỷ request đang chạy
   }, [reloadKey]);
 
-  const reload = useCallback(() => setReloadKey((key) => key + 1), []);
+  const reload = useCallback(() => {
+    setStatus('loading');
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
 
   return { popular, status, error, reload };
 }
