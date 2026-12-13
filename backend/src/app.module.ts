@@ -12,6 +12,7 @@ import { FavoritesModule } from './favorites/favorites.module';
 import { MediaModule } from './media/media.module';
 import { ShoppingItemsModule } from './shopping-items/shopping-items.module';
 import { MealPlanModule } from './meal-plan/meal-plan.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
@@ -26,6 +27,7 @@ import { MealPlanModule } from './meal-plan/meal-plan.module';
     MediaModule,
     ShoppingItemsModule,
     MealPlanModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],
