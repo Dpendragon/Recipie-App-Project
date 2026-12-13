@@ -302,6 +302,7 @@ export class SpoonacularProvider implements RecipeProvider {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
       });
 
       if (!response.ok) {

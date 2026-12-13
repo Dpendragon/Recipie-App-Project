@@ -2,10 +2,10 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
-  NotImplementedException,
 } from '@nestjs/common';
 import { RecipeSource } from '../generated/prisma/enums';
 import { PrismaService } from '../prisma/prisma.service';
+import { SpoonacularProvider } from '../recipes/providers/spoonacular.provider';
 import { CreateShoppingItemDto } from './dto/create-shopping-item.dto';
 import { UpdateShoppingItemDto } from './dto/update-shopping-item.dto';
 
@@ -25,7 +25,10 @@ const SHOPPING_ITEM_SELECT = {
 
 @Injectable()
 export class ShoppingItemsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly spoonacular: SpoonacularProvider,
+  ) {}
 
   // XEM DANH SÁCH — chưa mua lên trước, mới thêm lên trước
   findAll(userId: number) {
@@ -84,11 +87,7 @@ export class ShoppingItemsService {
   // THÊM NGUYÊN LIỆU TỪ CÔNG THỨC
   async addFromRecipe(userId: number, recipeId: string, source: RecipeSource) {
     if (source === RecipeSource.SPOONACULAR) {
-      // TODO: khi có Spoonacular provider thì lấy extendedIngredients của
-      // công thức và thêm từng nguyên liệu như nhánh LOCAL bên dưới.
-      throw new NotImplementedException(
-        'Chưa hỗ trợ thêm nguyên liệu từ công thức Spoonacular',
-      );
+      return this.addFromSpoonacular(userId, recipeId);
     }
 
     // Công thức LOCAL có id là số nguyên dương.
@@ -130,6 +129,36 @@ export class ShoppingItemsService {
             sourceRecipeId: String(recipe.id),
             source: RecipeSource.LOCAL,
             recipeTitleSnapshot: recipe.title,
+          },
+          select: SHOPPING_ITEM_SELECT,
+        }),
+      ),
+    );
+  }
+
+  // Món Spoonacular không nằm trong DB: lấy chi tiết qua provider (404/503 do
+  // provider ném), rồi thêm từng nguyên liệu như nhánh LOCAL.
+  private async addFromSpoonacular(userId: number, recipeId: string) {
+    const detail = await this.spoonacular.getById(recipeId);
+    if (detail.ingredients.length === 0) {
+      throw new BadRequestException('Công thức này chưa có nguyên liệu để thêm');
+    }
+
+    return this.prisma.$transaction(
+      detail.ingredients.map((ingredient) =>
+        this.prisma.shoppingItem.create({
+          data: {
+            userId,
+            // nameVi của Spoonacular là cả dòng gốc (đã kèm số lượng), nên dùng
+            // tên gọn nameEn và để số lượng ở cột quantity.
+            name: (ingredient.nameEn ?? ingredient.nameVi).slice(0, 255),
+            quantity: formatQuantity(
+              ingredient.quantity?.toString(),
+              ingredient.unit,
+            ),
+            sourceRecipeId: detail.id,
+            source: RecipeSource.SPOONACULAR,
+            recipeTitleSnapshot: detail.title.slice(0, 255),
           },
           select: SHOPPING_ITEM_SELECT,
         }),
