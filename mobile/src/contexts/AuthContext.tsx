@@ -11,15 +11,21 @@ import { getProfile } from '@/services/api/authApi';
 import { setUnauthorizedHandler } from '@/services/api/apiClient';
 import { clearCacheForUser } from '@/services/cache/cacheManager';
 import { decodeUserIdFromToken } from '@/hooks/useCurrentUserId';
+import type { Role } from '@/types/auth.types';
 
 type AuthStatus = 'loading' | 'signedIn' | 'signedOut' | 'offline';
 
 export type AuthContextValue = {
   status: AuthStatus;
   sessionExpired: boolean;
-  signIn: (token: string, remember?: boolean) => Promise<void>;
+  // Vai trò của tài khoản đang đăng nhập; null khi chưa đăng nhập.
+  // Chỉ dùng để ẩn/hiện giao diện quản trị, backend vẫn tự kiểm tra quyền.
+  role: Role | null;
+  isAdmin: boolean;
+  signIn: (token: string, remember?: boolean, role?: Role) => Promise<void>;
   signOut: () => Promise<void>;
   retry: () => void;
+  syncRole: (role: Role) => void;
 };
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
@@ -43,6 +49,7 @@ async function clearCacheOfCurrentUser() {
 export function AuthProvider({ children }: PropsWithChildren) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [role, setRole] = useState<Role | null>(null);
 
   // Bản sao status cho handler 401 (gọi ngoài vòng render).
   const statusRef = useRef<AuthStatus>('loading');
@@ -54,6 +61,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const expireSession = useCallback(async () => {
     await clearCacheOfCurrentUser();
     await deleteToken();
+    setRole(null);
     setSessionExpired(true);
     setStatus('signedOut');
   }, []);
@@ -69,7 +77,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
 
     try {
-      await getProfile();
+      const profile = await getProfile();
+      setRole(profile.role);
       setStatus('signedIn');
     } catch (error: any) {
       if (error?.response?.status === 401) {
@@ -102,8 +111,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     return () => setUnauthorizedHandler(null);
   }, [expireSession]);
 
-  const signIn = useCallback(async (token: string, remember = true) => {
+  // role lấy từ phản hồi POST /auth/login nên không cần gọi thêm /auth/profile.
+  const signIn = useCallback(async (token: string, remember = true, nextRole?: Role) => {
     await setToken(token, remember);
+    setRole(nextRole ?? 'USER');
     setSessionExpired(false);
     setStatus('signedIn');
   }, []);
@@ -111,12 +122,27 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const signOut = useCallback(async () => {
     await clearCacheOfCurrentUser();
     await deleteToken();
+    setRole(null);
     setSessionExpired(false);
     setStatus('signedOut');
   }, []);
 
+  // Màn Tài khoản tải lại profile mỗi lần mở: cập nhật role nếu admin khác vừa đổi.
+  const syncRole = useCallback((nextRole: Role) => setRole(nextRole), []);
+
   return (
-    <AuthContext.Provider value={{ status, sessionExpired, signIn, signOut, retry }}>
+    <AuthContext.Provider
+      value={{
+        status,
+        sessionExpired,
+        role,
+        isAdmin: role === 'ADMIN',
+        signIn,
+        signOut,
+        retry,
+        syncRole,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

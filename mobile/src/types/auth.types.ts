@@ -1,9 +1,13 @@
+// Vai trò tài khoản. Chỉ dùng để ẩn/hiện giao diện; quyền thật do backend kiểm tra.
+export type Role = 'USER' | 'ADMIN';
+
 // Thông tin người dùng mà backend trả về
 export interface User {
   id: number;
   email: string;
   name: string | null;
   avatarUrl: string | null;
+  role: Role;
 }
 
 // Dữ liệu gửi lên POST /auth/register.
