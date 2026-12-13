@@ -1,4 +1,3 @@
-import { Alert } from 'react-native';
 import { isAxiosError } from 'axios';
 
 export function getApiErrorMessage(error: unknown): string {
@@ -20,8 +19,4 @@ export function getApiErrorCode(error: unknown): string | undefined {
     return (error.response?.data as { code?: string } | undefined)?.code;
   }
   return undefined;
-}
-
-export function showComingSoon(featureName: string): void {
-  Alert.alert('Sắp ra mắt', `${featureName} sẽ được bổ sung ở các giai đoạn sau.`);
 }

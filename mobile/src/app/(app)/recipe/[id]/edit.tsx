@@ -114,8 +114,8 @@ export default function EditRecipeScreen() {
       return;
     }
 
+    // phase khởi tạo đã là 'loading'; màn được mở lại (mount mới) cho mỗi công thức.
     let cancelled = false;
-    setPhase('loading');
     void getById(String(recipeId), 'LOCAL')
       .then((recipe) => {
         if (cancelled) return;

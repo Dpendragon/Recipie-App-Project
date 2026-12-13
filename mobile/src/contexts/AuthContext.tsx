@@ -2,11 +2,13 @@ import {
   createContext,
   useCallback,
   useEffect,
+  useRef,
   useState,
   type PropsWithChildren,
 } from 'react';
 import { deleteToken, getToken, setToken } from '@/services/auth/authStorage';
 import { getProfile } from '@/services/api/authApi';
+import { setUnauthorizedHandler } from '@/services/api/apiClient';
 import { clearCacheForUser } from '@/services/cache/cacheManager';
 import { decodeUserIdFromToken } from '@/hooks/useCurrentUserId';
 
@@ -42,9 +44,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [status, setStatus] = useState<AuthStatus>('loading');
   const [sessionExpired, setSessionExpired] = useState(false);
 
-  // Kiểm tra phiên đăng nhập
-  const verify = useCallback(async () => {
-    setStatus('loading');
+  // Bản sao status cho handler 401 (gọi ngoài vòng render).
+  const statusRef = useRef<AuthStatus>('loading');
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
+
+  // Đăng xuất cưỡng bức: token không còn được server chấp nhận.
+  const expireSession = useCallback(async () => {
+    await clearCacheOfCurrentUser();
+    await deleteToken();
+    setSessionExpired(true);
+    setStatus('signedOut');
+  }, []);
+
+  // Kiểm tra phiên đăng nhập. Không đặt 'loading' ở đây: lần đầu status đã là
+  // 'loading', còn retry tự đặt trước khi gọi.
+  const checkSession = useCallback(async () => {
     const token = await getToken();
 
     if (!token) {
@@ -57,19 +73,34 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setStatus('signedIn');
     } catch (error: any) {
       if (error?.response?.status === 401) {
-        await clearCacheOfCurrentUser();
-        await deleteToken();
-        setSessionExpired(true);
-        setStatus('signedOut');
+        await expireSession();
       } else {
         setStatus('offline');
       }
     }
-  }, []);
+  }, [expireSession]);
 
   useEffect(() => {
-    verify();
-  }, [verify]);
+    // checkSession chỉ setState sau await getToken() (không đồng bộ), rule báo nhầm.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    checkSession();
+  }, [checkSession]);
+
+  const retry = useCallback(() => {
+    setStatus('loading');
+    checkSession();
+  }, [checkSession]);
+
+  // Token hết hạn hoặc bị thu hồi (vd đổi mật khẩu) GIỮA phiên: mọi API trả 401
+  // đều đưa về màn đăng nhập. Lúc đang kiểm tra phiên thì checkSession tự xử lý.
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      if (statusRef.current !== 'signedIn') return;
+      statusRef.current = 'signedOut';
+      expireSession();
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [expireSession]);
 
   const signIn = useCallback(async (token: string, remember = true) => {
     await setToken(token, remember);
@@ -85,7 +116,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ status, sessionExpired, signIn, signOut, retry: verify }}>
+    <AuthContext.Provider value={{ status, sessionExpired, signIn, signOut, retry }}>
       {children}
     </AuthContext.Provider>
   );

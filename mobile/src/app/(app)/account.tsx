@@ -1,15 +1,32 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { Image } from 'expo-image';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { AuthScreenHeader } from '@/components/auth/AuthScreenHeader';
 import { ActionButton } from '@/components/common/ActionButton';
+import { FormField } from '@/components/common/FormField';
 import { Icon } from '@/components/common/Icon';
 import { icons, type IconAsset } from '@/constants/assets';
 import { colors, fonts, radius } from '@/constants/theme';
 import { useAuth } from '@/hooks/useAuth';
-import { getProfile } from '@/services/api/authApi';
+import { getProfile, updateProfile } from '@/services/api/authApi';
+import { uploadImage } from '@/services/api/mediaApi';
 import type { User } from '@/types/auth.types';
+import { getApiErrorMessage } from '@/utils/helpers';
+
+// Giống form đăng công thức: nén nhẹ để ảnh dưới giới hạn 5 MB của backend.
+const AVATAR_QUALITY = 0.7;
+const NAME_MAX_LENGTH = 100;
 
 type MenuItem = {
   title: string;
@@ -44,6 +61,11 @@ export default function AccountScreen() {
   const router = useRouter();
   const { signOut } = useAuth();
   const [user, setUser] = useState<User | null>(null);
+  // null = không sửa tên; chuỗi = đang sửa với giá trị trong ô nhập.
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
 
   // Tên và email chỉ để hiển thị: lỗi hay mất mạng thì để trống, các nút vẫn dùng được.
   useEffect(() => {
@@ -70,6 +92,48 @@ export default function AccountScreen() {
     ]);
   };
 
+  const saveName = async () => {
+    if (nameDraft === null) return;
+    const name = nameDraft.trim();
+    if (name.length > NAME_MAX_LENGTH) {
+      setNameError(`Họ tên tối đa ${NAME_MAX_LENGTH} ký tự`);
+      return;
+    }
+    setSavingName(true);
+    setNameError(null);
+    try {
+      // Để trống là xoá tên.
+      setUser(await updateProfile({ name: name || null }));
+      setNameDraft(null);
+    } catch (error) {
+      setNameError(getApiErrorMessage(error));
+    } finally {
+      setSavingName(false);
+    }
+  };
+
+  // Đổi ảnh đại diện: chọn ảnh -> POST /media/images -> PATCH /auth/profile.
+  const changeAvatar = async () => {
+    if (!user || uploadingAvatar) return;
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: AVATAR_QUALITY,
+      allowsEditing: true,
+      aspect: [1, 1],
+    });
+    if (result.canceled || !result.assets[0]) return;
+
+    setUploadingAvatar(true);
+    try {
+      const avatarUrl = await uploadImage(result.assets[0].uri);
+      setUser(await updateProfile({ avatarUrl }));
+    } catch (error) {
+      Alert.alert('Không đổi được ảnh đại diện', getApiErrorMessage(error));
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
   const displayName = user?.name?.trim() || 'Bạn';
   const initial = displayName.charAt(0).toUpperCase();
 
@@ -78,14 +142,28 @@ export default function AccountScreen() {
       <ScrollView contentContainerStyle={styles.scroll}>
         <AuthScreenHeader
           title="Tài khoản"
-          subtitle="Quản lý công thức và đánh giá của bạn."
+          subtitle="Thông tin cá nhân, công thức và đánh giá của bạn."
           onBack={goBack}
         />
 
         <View style={styles.profile}>
-          <View style={styles.avatar}>
-            {user ? <Text style={styles.initial}>{initial}</Text> : <Icon icon={icons.user} />}
-          </View>
+          <Pressable
+            onPress={() => void changeAvatar()}
+            disabled={!user || uploadingAvatar}
+            accessibilityRole="button"
+            accessibilityLabel="Đổi ảnh đại diện"
+            style={styles.avatar}
+          >
+            {uploadingAvatar ? (
+              <ActivityIndicator color={colors.primary} />
+            ) : user?.avatarUrl ? (
+              <Image source={{ uri: user.avatarUrl }} style={styles.avatarImage} contentFit="cover" />
+            ) : user ? (
+              <Text style={styles.initial}>{initial}</Text>
+            ) : (
+              <Icon icon={icons.user} />
+            )}
+          </Pressable>
           <View style={styles.profileText}>
             <Text style={styles.name} numberOfLines={1}>
               {displayName}
@@ -96,7 +174,48 @@ export default function AccountScreen() {
               </Text>
             ) : null}
           </View>
+          {user && nameDraft === null ? (
+            <Pressable
+              onPress={() => {
+                setNameError(null);
+                setNameDraft(user.name ?? '');
+              }}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Sửa họ tên"
+            >
+              <Text style={styles.editLink}>Sửa</Text>
+            </Pressable>
+          ) : null}
         </View>
+
+        {nameDraft !== null ? (
+          <View style={styles.editCard}>
+            <FormField
+              label="Họ tên"
+              hint={`Tối đa ${NAME_MAX_LENGTH} ký tự`}
+              value={nameDraft}
+              onChangeText={setNameDraft}
+              maxLength={NAME_MAX_LENGTH}
+              autoFocus
+              error={nameError}
+              placeholder="Để trống nếu không muốn hiện tên"
+            />
+            <View style={styles.editActions}>
+              <View style={styles.editAction}>
+                <ActionButton
+                  title="Huỷ"
+                  variant="secondary"
+                  onPress={() => setNameDraft(null)}
+                  disabled={savingName}
+                />
+              </View>
+              <View style={styles.editAction}>
+                <ActionButton title="Lưu" onPress={() => void saveName()} loading={savingName} />
+              </View>
+            </View>
+          </View>
+        ) : null}
 
         <View style={styles.menu}>
           {MENU.map((item, index) => (
@@ -151,11 +270,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     backgroundColor: colors.surface,
+    overflow: 'hidden',
   },
+  avatarImage: { width: '100%', height: '100%' },
   initial: { fontFamily: fonts.bold, fontSize: 22, color: colors.primary },
   profileText: { flex: 1, gap: 3 },
   name: { fontFamily: fonts.bold, fontSize: 18, color: colors.textDark },
   email: { fontFamily: fonts.regular, fontSize: 13, color: colors.textMid },
+  editLink: { fontFamily: fonts.semiBold, fontSize: 13, color: colors.primary },
+  editCard: {
+    marginTop: 12,
+    gap: 12,
+    padding: 16,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
+  },
+  editActions: { flexDirection: 'row', gap: 10 },
+  editAction: { flex: 1 },
 
   menu: {
     marginTop: 20,

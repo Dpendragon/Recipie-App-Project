@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { BottomSheet } from '@/components/common/BottomSheet';
 import { Button } from '@/components/common/Button';
@@ -18,10 +18,13 @@ export function FilterSheet({ visible, onClose }: Props) {
   const { filters, setFilters } = useSearch();
   const [draft, setDraft] = useState<SearchFilters>(filters);
 
-  // Mỗi lần mở bảng: bắt đầu lại từ bộ lọc đang áp dụng
-  useEffect(() => {
+  // Mỗi lần mở bảng: bắt đầu lại từ bộ lọc đang áp dụng. Đặt lại ngay trong
+  // lúc render khi visible đổi (mẫu "state theo prop" của React), không cần effect.
+  const [prevVisible, setPrevVisible] = useState(visible);
+  if (visible !== prevVisible) {
+    setPrevVisible(visible);
     if (visible) setDraft(filters);
-  }, [visible, filters]);
+  }
 
   function apply() {
     setFilters(draft);

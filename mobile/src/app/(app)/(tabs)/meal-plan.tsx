@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useFocusEffect } from 'expo-router';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { isAxiosError } from 'axios';
 import { ActionButton } from '@/components/common/ActionButton';
 import { ScreenTitle } from '@/components/common/ScreenTitle';
@@ -40,6 +40,7 @@ export default function MealPlanScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const router = useRouter();
   const [menuEntry, setMenuEntry] = useState<MealPlanEntry | null>(null);
   const [picker, setPicker] = useState<PickerMode | null>(null);
   // Bỏ qua kết quả của request cũ khi người dùng chuyển tuần liên tục.
@@ -180,6 +181,16 @@ export default function MealPlanScreen() {
         visible={menuEntry !== null}
         title={menuEntry?.title ?? null}
         onClose={() => setMenuEntry(null)}
+        onView={() => {
+          if (!menuEntry) return;
+          const entry = menuEntry;
+          setMenuEntry(null);
+          // Công thức đã bị xoá thì màn chi tiết tự hiện "Không tìm thấy".
+          router.push({
+            pathname: '/recipe/[id]',
+            params: { id: entry.recipeId, source: entry.source },
+          });
+        }}
         onChange={() => {
           if (!menuEntry) return;
           const entry = menuEntry;

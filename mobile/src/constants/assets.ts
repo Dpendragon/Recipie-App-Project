@@ -96,6 +96,10 @@ export const icons = {
   tabBasketActive: icon(require('../../assets/icons/tab-basket-active.svg'), 22, 22),
   tabCalendar: icon(require('../../assets/icons/tab-calendar.svg'), 22, 22),
   tabCalendarActive: icon(require('../../assets/icons/tab-calendar-active.svg'), 22, 22),
+  tabHome: icon(require('../../assets/icons/tab-home.svg'), 22, 22),
+  tabHomeActive: icon(require('../../assets/icons/tab-home-active.svg'), 22, 22),
+  tabHeart: icon(require('../../assets/icons/tab-heart.svg'), 22, 22),
+  tabHeartActive: icon(require('../../assets/icons/tab-heart-active.svg'), 22, 22),
 
   // Màn Danh sách mua sắm
   circle: icon(require('../../assets/icons/circle.svg'), 21, 21),

@@ -19,5 +19,7 @@ import { SpoonacularProvider } from './providers/spoonacular.provider';
     LocalDbProvider,
     SpoonacularProvider,
   ],
+  // ShoppingItemsModule dùng để lấy nguyên liệu của món Spoonacular.
+  exports: [SpoonacularProvider],
 })
 export class RecipesModule {}

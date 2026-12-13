@@ -17,9 +17,14 @@ export function BottomSheet({ visible, onClose, title, children }: Props) {
   const [progress] = useState(() => new Animated.Value(0));
   const [mounted, setMounted] = useState(visible);
 
+  // Mở: gắn Modal ngay trong lúc render (không cần effect); đóng: chờ chạy xong
+  // hiệu ứng trượt xuống rồi mới gỡ.
+  if (visible && !mounted) {
+    setMounted(true);
+  }
+
   useEffect(() => {
     if (visible) {
-      setMounted(true);
       Animated.timing(progress, { toValue: 1, duration: 220, useNativeDriver: true }).start();
     } else {
       Animated.timing(progress, { toValue: 0, duration: 180, useNativeDriver: true }).start(

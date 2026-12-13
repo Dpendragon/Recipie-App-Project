@@ -18,6 +18,12 @@ export interface RegisterResponse extends User {
   createdAt: string;
 }
 
+// Dữ liệu gửi lên PATCH /auth/profile. Vắng mặt = giữ nguyên, null = xoá.
+export interface UpdateProfileRequest {
+  name?: string | null;
+  avatarUrl?: string | null;
+}
+
 // Dữ liệu gửi lên POST /auth/login.
 export interface LoginRequest {
   email: string;

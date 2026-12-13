@@ -88,6 +88,11 @@ export async function getRecipeDetail(params: {
     if (isNetworkFailure(error)) {
       return readDetailFromCache(userId, recipeId, source);
     }
+    // Công thức đã bị xoá trên server: xoá luôn bản lưu ngoại tuyến, để lúc mất
+    // mạng không còn mở được như thể công thức vẫn tồn tại.
+    if (isAxiosError(error) && error.response?.status === 404) {
+      await ignoreCacheError(recipeCache.remove(userId, recipeId, source));
+    }
     throw error;
   }
 

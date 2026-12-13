@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,10 +8,22 @@ import { Button } from '@/components/common/Button';
 import { Icon } from '@/components/common/Icon';
 import { icons, images } from '@/constants/assets';
 import { colors, fonts, radius } from '@/constants/theme';
+import { useAuth } from '@/hooks/useAuth';
 
 export default function WelcomeScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { sessionExpired } = useAuth();
+
+  // Bị đăng xuất vì phiên hết hạn: mở thẳng màn đăng nhập (có banner báo lý do).
+  // push chứ không replace để nút quay lại vẫn về được màn này.
+  const redirected = useRef(false);
+  useEffect(() => {
+    if (sessionExpired && !redirected.current) {
+      redirected.current = true;
+      router.push('/login');
+    }
+  }, [sessionExpired, router]);
   const { height: screenHeight } = useWindowDimensions();
 
   const heroHeight = Math.min(420, Math.max(340, screenHeight * 0.475));

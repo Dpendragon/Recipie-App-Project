@@ -19,6 +19,7 @@ import { RegisterDto } from './dto/register.dto';
 import { ForgotPasswordDto } from './dto/forgot-password.dto';
 import { VerifyResetOtpDto } from './dto/verify-reset-otp.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { UpdateProfileDto } from './dto/update-profile.dto';
 
 // Số "vòng băm" của bcrypt. Càng cao càng an toàn nhưng càng chậm.
 const BCRYPT_ROUNDS = 10;
@@ -109,7 +110,11 @@ export class AuthService {
     }
 
     // Tạo JWT.
-    const accessToken = await this.jwtService.signAsync({ sub: activeUser.id });
+    // rv = resetVersion: đặt lại mật khẩu sẽ làm token này hết hiệu lực.
+    const accessToken = await this.jwtService.signAsync({
+      sub: activeUser.id,
+      rv: activeUser.resetVersion,
+    });
 
     return {
       accessToken,
@@ -120,6 +125,20 @@ export class AuthService {
         avatarUrl: activeUser.avatarUrl,
       },
     };
+  }
+
+  // CẬP NHẬT THÔNG TIN CÁ NHÂN (UC-04) — chỉ đổi tên và ảnh đại diện.
+  // Field vắng mặt thì giữ nguyên; gửi null là xoá giá trị cũ.
+  async updateProfile(userId: number, dto: UpdateProfileDto) {
+    if (dto.name === undefined && dto.avatarUrl === undefined) {
+      throw new BadRequestException('Không có thông tin để cập nhật');
+    }
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: { name: dto.name, avatarUrl: dto.avatarUrl },
+      select: PUBLIC_USER_SELECT,
+    });
   }
 
   // Sinh mã OTP 6 số, lưu bản băm vào DB, gửi email.

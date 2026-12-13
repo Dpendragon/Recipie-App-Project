@@ -45,6 +45,8 @@ export function useRecipeSearch(criteria: SearchCriteria) {
 
     if (!name && ingredientNames.length === 0) {
       sessionRef.current = null;
+      // Đổi tiêu chí thì phải xoá kết quả của lượt tìm cũ trước khi gọi API mới.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setRecipes([]);
       setMeta(null);
       setError(null);

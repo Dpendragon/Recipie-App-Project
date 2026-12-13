@@ -712,11 +712,11 @@ function IngredientRow({
 
   const query = row.nameVi.trim();
 
+  const canSuggest = suggesting && query.length >= SUGGEST_MIN_LENGTH;
+
   useEffect(() => {
-    if (!suggesting || query.length < SUGGEST_MIN_LENGTH) {
-      setSuggestions([]);
-      return;
-    }
+    // Không đủ điều kiện gợi ý: danh sách được ẩn ở lúc render (visibleSuggestions).
+    if (!canSuggest) return;
 
     let cancelled = false;
     const timer = setTimeout(async () => {
@@ -733,7 +733,8 @@ function IngredientRow({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [query, suggesting]);
+  }, [query, canSuggest]);
+  const visibleSuggestions = canSuggest ? suggestions : [];
 
   // Chọn gợi ý: điền tên tiếng Việt và tên tiếng Anh để backend đối chiếu được
   // dinh dưỡng; đơn vị thường dùng chỉ điền khi người dùng chưa nhập đơn vị.
@@ -798,9 +799,9 @@ function IngredientRow({
         ) : null}
       </View>
 
-      {suggesting && suggestions.length > 0 ? (
+      {visibleSuggestions.length > 0 ? (
         <View style={styles.suggestions}>
-          {suggestions.map((suggestion) => (
+          {visibleSuggestions.map((suggestion) => (
             <Pressable
               key={suggestion.id}
               onPress={() => pick(suggestion)}
@@ -879,10 +880,11 @@ const styles = StyleSheet.create({
     width: '100%',
     height: 215,
     borderRadius: 14,
-    overflow: 'hidden',
     backgroundColor: extraColors.fieldSoft,
   },
-  previewImage: { width: '100%', height: '100%' },
+  // Bo góc ngay trên ảnh, không dùng overflow: 'hidden' ở khung: trên Android,
+  // Pressable có overflow hidden + borderRadius làm ảnh bên trong không hiện.
+  previewImage: { width: '100%', height: '100%', borderRadius: 14 },
   previewEmpty: {
     alignItems: 'center',
     justifyContent: 'center',
