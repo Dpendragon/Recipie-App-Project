@@ -4,6 +4,7 @@ import type {
   MessageResponse,
   RegisterRequest,
   RegisterResponse,
+  UpdateProfileRequest,
   User,
   VerifyResetOtpResponse,
 } from '@/types/auth.types';
@@ -24,6 +25,12 @@ export async function login(body: LoginRequest): Promise<LoginResponse> {
 // GET /auth/profile — App Gate dùng để xác minh token còn hiệu lực mỗi khi mở app
 export async function getProfile(): Promise<User> {
   const { data } = await apiClient.get<User>('/auth/profile');
+  return data;
+}
+
+// PATCH /auth/profile — sửa tên, ảnh đại diện (UC-04)
+export async function updateProfile(body: UpdateProfileRequest): Promise<User> {
+  const { data } = await apiClient.patch<User>('/auth/profile', body);
   return data;
 }
 

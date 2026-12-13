@@ -1,5 +1,7 @@
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Image } from 'expo-image';
+import { useFocusEffect, useRouter } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BrandLogo } from '@/components/auth/BrandLogo';
 import { Button } from '@/components/common/Button';
@@ -14,12 +16,30 @@ import { icons } from '@/constants/assets';
 import { colors, fonts } from '@/constants/theme';
 import { useHomeFeed } from '@/hooks/useHomeFeed';
 import { useSearch } from '@/hooks/useSearch';
+import { getProfile } from '@/services/api/authApi';
 
 // Trang chủ (tab Khám phá): ô tìm tên món, thẻ "Bếp bạn đang có gì?" và "Món nổi tiếng".
 export default function HomeScreen() {
   const router = useRouter();
   const { ingredients } = useSearch(); 
   const { popular, status, error, reload } = useHomeFeed();
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+
+  // Tải lại ảnh đại diện mỗi lần quay về Trang chủ (vd. vừa đổi ảnh ở màn Tài khoản).
+  // Lỗi hay mất mạng thì giữ ảnh đang có, nút vẫn hiện icon mặc định.
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+      getProfile()
+        .then((profile) => {
+          if (active) setAvatarUrl(profile.avatarUrl);
+        })
+        .catch(() => undefined);
+      return () => {
+        active = false;
+      };
+    }, []),
+  );
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
@@ -33,7 +53,11 @@ export default function HomeScreen() {
             accessibilityLabel="Tài khoản"
             style={styles.avatar}
           >
-            <Icon icon={icons.user} />
+            {avatarUrl ? (
+              <Image source={{ uri: avatarUrl }} style={styles.avatarImage} contentFit="cover" />
+            ) : (
+              <Icon icon={icons.user} />
+            )}
           </Pressable>
         </View>
 
@@ -117,8 +141,10 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     alignItems: 'center',
     justifyContent: 'center',
+    overflow: 'hidden',
     backgroundColor: colors.softGreen,
   },
+  avatarImage: { width: '100%', height: '100%' },
   hello: {
     marginTop: 22,
     fontFamily: fonts.semiBold,
