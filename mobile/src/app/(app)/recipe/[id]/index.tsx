@@ -25,6 +25,11 @@ import { useCurrentUserId } from '@/hooks/useCurrentUserId';
 import { useNetwork } from '@/hooks/useNetwork';
 import { useToast } from '@/hooks/useToast';
 import { getById } from '@/services/api/recipeApi';
+import { addFromRecipe } from '@/services/api/shoppingApi';
+import {
+  AddToMealPlanSheet,
+  type MealPlanRecipe,
+} from '@/components/meal-plan/AddToMealPlanSheet';
 import { listByRecipe } from '@/services/api/reviewApi';
 import {
   getRecipeDetail,
@@ -89,11 +94,6 @@ const STAR_COLOR = '#C58A35';
 
 const NEED_NETWORK_TO_SAVE = 'Cần kết nối mạng để lưu công thức';
 const NEED_NETWORK_TO_UNSAVE = 'Cần kết nối mạng để bỏ lưu';
-
-// Tính năng chưa nối API: báo cho người dùng thay vì để nút bấm không phản hồi.
-function comingSoon() {
-  Alert.alert('Sắp có', 'Tính năng này đang được hoàn thiện.');
-}
 
 // Route param là string tuỳ ý, chỉ nhận đúng hai giá trị API chấp nhận.
 function toSource(value: string | undefined): RecipeSource {
@@ -229,7 +229,15 @@ export default function RecipeDetailScreen() {
     id,
     source: sourceParam,
     matchedIds: matchedIdsParam,
-  } = useLocalSearchParams<{ id: string; source?: string; matchedIds?: string }>();
+    favoriteId: favoriteIdParam,
+  } = useLocalSearchParams<{
+    id: string;
+    source?: string;
+    matchedIds?: string;
+    // Mở từ danh sách Yêu thích: id dòng favorites, để bỏ lưu được cả khi
+    // công thức đã bị xoá (404).
+    favoriteId?: string;
+  }>();
   const source = toSource(sourceParam);
   const matchedIds = toMatchedIds(matchedIdsParam);
 
@@ -241,6 +249,9 @@ export default function RecipeDetailScreen() {
   const [featured, setFeatured] = useState<{ key: string; review: Review | null } | null>(null);
   // Chặn bấm tim liên tiếp khi yêu cầu trước chưa xong.
   const favoritePendingRef = useRef(false);
+  const [addingToShopping, setAddingToShopping] = useState(false);
+  const [mealPlanRecipe, setMealPlanRecipe] = useState<MealPlanRecipe | null>(null);
+  const [removingStale, setRemovingStale] = useState(false);
 
   // Đổi mạng cũng tải lại: mất mạng thì chuyển sang bản lưu trên máy,
   // có mạng lại thì lấy dữ liệu mới nhất và làm mới bản lưu đó.
@@ -359,6 +370,47 @@ export default function RecipeDetailScreen() {
     });
   };
 
+  // UC-26: thêm toàn bộ nguyên liệu vào danh sách mua sắm, mỗi nguyên liệu một dòng.
+  const addToShopping = async () => {
+    if (!id || addingToShopping) return;
+    setAddingToShopping(true);
+    try {
+      const added = await addFromRecipe(id, source);
+      showToast(`Đã thêm ${added.length} nguyên liệu vào danh sách mua sắm`);
+    } catch (error) {
+      showToast(getApiErrorMessage(error), 'error');
+    } finally {
+      setAddingToShopping(false);
+    }
+  };
+
+  // UC-21: mở sheet chọn ngày và buổi.
+  const openMealPlan = () => {
+    if (!data) return;
+    const view = toViewRecipe(data);
+    setMealPlanRecipe({
+      recipeId: view.id,
+      source: view.source,
+      title: view.title,
+      imageUrl: view.imageUrl,
+    });
+  };
+
+  // Công thức đã bị xoá nhưng vẫn nằm trong Yêu thích: cho bỏ lưu ngay tại đây.
+  const staleFavoriteId =
+    favoriteIdParam && /^\d+$/.test(favoriteIdParam) ? Number(favoriteIdParam) : null;
+  const removeStaleFavorite = async () => {
+    if (staleFavoriteId === null || !id || typeof userId !== 'number') return;
+    setRemovingStale(true);
+    try {
+      await removeFavorite({ userId, favoriteId: staleFavoriteId, recipeId: id, source });
+      router.back();
+    } catch (error) {
+      showToast(getApiErrorMessage(error), 'error');
+      setRemovingStale(false);
+    }
+  };
+
   // Lưu / bỏ lưu yêu thích: cập nhật lạc quan, hoàn tác và báo toast khi lỗi.
   // Cache được ghi/xoá bên trong cacheManager, chỉ sau khi server đã nhận.
   const toggleFavorite = async () => {
@@ -441,10 +493,20 @@ export default function RecipeDetailScreen() {
           title="Không tìm thấy công thức"
           message="Công thức có thể đã bị xóa hoặc không còn được chia sẻ. Hãy tìm một món ngon khác nhé."
           actionTitle="Tìm công thức khác"
-          // Chưa nối sang màn tìm kiếm, tạm đưa về tab chính.
-          onAction={() => router.replace('/(app)/(tabs)')}
+          onAction={() => router.replace('/search')}
           onBack={() => router.back()}
         />
+      ) : null}
+
+      {status === 'notFound' && staleFavoriteId !== null ? (
+        <View style={styles.staleFavorite}>
+          <ActionButton
+            title="Bỏ lưu khỏi yêu thích"
+            variant="secondary"
+            onPress={() => void removeStaleFavorite()}
+            loading={removingStale}
+          />
+        </View>
       ) : null}
 
       {status === 'offline' ? (
@@ -480,8 +542,17 @@ export default function RecipeDetailScreen() {
           onToggleFavorite={() => void toggleFavorite()}
           featuredReview={featuredReview}
           onOpenReviews={openReviews}
+          addingToShopping={addingToShopping}
+          onAddToShopping={() => void addToShopping()}
+          onAddToMealPlan={openMealPlan}
         />
       ) : null}
+
+      <AddToMealPlanSheet
+        recipe={mealPlanRecipe}
+        onClose={() => setMealPlanRecipe(null)}
+        onAdded={(message) => showToast(message)}
+      />
 
       <Toast toast={toast} />
     </SafeAreaView>
@@ -500,6 +571,9 @@ type RecipeBodyProps = {
   // Đánh giá hiển thị trong khối "Cả nhà nói gì?"; null khi chưa có hoặc mất mạng.
   featuredReview: Review | null;
   onOpenReviews: () => void;
+  addingToShopping: boolean;
+  onAddToShopping: () => void;
+  onAddToMealPlan: () => void;
 };
 
 function RecipeBody({
@@ -511,6 +585,9 @@ function RecipeBody({
   onToggleFavorite,
   featuredReview,
   onOpenReviews,
+  addingToShopping,
+  onAddToShopping,
+  onAddToMealPlan,
 }: RecipeBodyProps) {
   const authorName = recipe.author?.name?.trim();
   const rating = recipe.rating;
@@ -638,11 +715,11 @@ function RecipeBody({
             <Text style={styles.legend}>{'✓ Đã có trong bếp     ⊕ Cần mua thêm'}</Text>
           ) : null}
 
-          {/* TODO(Mua sắm): nối API thêm nguyên liệu vào danh sách mua sắm, bỏ comingSoon(). */}
           <ActionButton
             title="Thêm tất cả nguyên liệu vào mua sắm"
             icon={icons.cart}
-            onPress={comingSoon}
+            onPress={onAddToShopping}
+            loading={addingToShopping}
             disabled={isCached}
           />
           {isCached ? <Text style={styles.needNetwork}>Cần kết nối mạng</Text> : null}
@@ -775,12 +852,15 @@ function RecipeBody({
         </View>
       </View>
 
-      {/* TODO(Kế hoạch bữa ăn): nối API thêm công thức vào kế hoạch, bỏ comingSoon(). */}
-      <ActionButton
-        title="Thêm vào kế hoạch bữa ăn"
-        icon={icons.calendar}
-        onPress={comingSoon}
-      />
+      <View style={styles.networkAction}>
+        <ActionButton
+          title="Thêm vào kế hoạch bữa ăn"
+          icon={icons.calendar}
+          onPress={onAddToMealPlan}
+          disabled={isCached}
+        />
+        {isCached ? <Text style={styles.needNetwork}>Cần kết nối mạng</Text> : null}
+      </View>
     </ScrollView>
   );
 }
@@ -804,6 +884,7 @@ function NutritionMetric({ value, label }: { value: string; label: string }) {
 }
 
 const styles = StyleSheet.create({
+  staleFavorite: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg },
   safe: { flex: 1, backgroundColor: colors.background },
 
   header: {

@@ -1,5 +1,6 @@
 import type {
   CreateShoppingItemRequest,
+  RecipeSource,
   ShoppingItem,
   UpdateShoppingItemRequest,
 } from '@/types/shopping.types';
@@ -31,4 +32,18 @@ export async function updateShoppingItem(
 // DELETE /shopping-items/:id — 204 kể cả khi dòng đã bị xoá trước đó
 export async function deleteShoppingItem(id: number): Promise<void> {
   await apiClient.delete(`/shopping-items/${id}`);
+}
+
+// POST /shopping-items/from-recipe/:id?source= — thêm mọi nguyên liệu của công
+// thức, mỗi nguyên liệu một dòng mới (không gộp với dòng đã có).
+export async function addFromRecipe(
+  recipeId: string,
+  source: RecipeSource,
+): Promise<ShoppingItem[]> {
+  const { data } = await apiClient.post<ShoppingItem[]>(
+    `/shopping-items/from-recipe/${encodeURIComponent(recipeId)}`,
+    null,
+    { params: { source } },
+  );
+  return data;
 }

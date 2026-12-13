@@ -5,13 +5,14 @@ import { appColors, appFonts, SCREEN_PADDING } from '@/constants/theme';
 type Props = {
   visible: boolean;
   title: string | null;
+  onView: () => void;
   onChange: () => void;
   onRemove: () => void;
   onClose: () => void;
 };
 
-// Menu thao tác của một món trong kế hoạch: Đổi món / Xoá khỏi kế hoạch / Huỷ.
-export function MealActionMenu({ visible, title, onChange, onRemove, onClose }: Props) {
+// Menu thao tác của một món trong kế hoạch: Xem công thức / Đổi món / Xoá khỏi kế hoạch / Huỷ.
+export function MealActionMenu({ visible, title, onView, onChange, onRemove, onClose }: Props) {
   const insets = useSafeAreaInsets();
 
   return (
@@ -28,6 +29,9 @@ export function MealActionMenu({ visible, title, onChange, onRemove, onClose }: 
               {title}
             </Text>
           ) : null}
+          <Pressable onPress={onView} style={styles.item} accessibilityRole="button">
+            <Text style={styles.changeText}>Xem công thức</Text>
+          </Pressable>
           <Pressable onPress={onChange} style={styles.item} accessibilityRole="button">
             <Text style={styles.changeText}>Đổi món</Text>
           </Pressable>

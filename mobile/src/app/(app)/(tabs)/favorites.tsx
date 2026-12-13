@@ -1,7 +1,6 @@
 import { useCallback, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   FlatList,
   Pressable,
   RefreshControl,
@@ -60,11 +59,6 @@ const NEED_NETWORK_TO_UNSAVE = 'Cần kết nối mạng để bỏ lưu';
 // Màu khung xương lúc đang tải: đậm hơn cho khối chính, nhạt hơn cho dòng phụ.
 const SKELETON_STRONG = colors.border;
 const SKELETON_SOFT = extraColors.skeletonSoft;
-
-// Tính năng chưa nối API: báo cho người dùng thay vì để nút bấm không phản hồi.
-function comingSoon() {
-  Alert.alert('Sắp có', 'Tính năng này đang được hoàn thiện.');
-}
 
 function itemKey(recipeId: string, source: RecipeSource): string {
   return `${source}:${recipeId}`;
@@ -224,7 +218,15 @@ export default function FavoritesScreen() {
   };
 
   const openRecipe = (item: FavoriteItem) => {
-    router.push({ pathname: '/recipe/[id]', params: { id: item.recipeId, source: item.source } });
+    router.push({
+      pathname: '/recipe/[id]',
+      params: {
+        id: item.recipeId,
+        source: item.source,
+        // Để màn chi tiết vẫn bỏ lưu được nếu công thức đã bị xoá (404).
+        ...(item.favoriteId !== null ? { favoriteId: String(item.favoriteId) } : null),
+      },
+    });
   };
 
   const isOffline = origin === 'cache';
@@ -322,7 +324,12 @@ export default function FavoritesScreen() {
               onUnsave={() => void unsave(item)}
             />
           ) : (
-            <CompactCard item={item} isOffline={isOffline} onOpen={() => openRecipe(item)} />
+            <CompactCard
+              item={item}
+              isOffline={isOffline}
+              onOpen={() => openRecipe(item)}
+              onUnsave={() => void unsave(item)}
+            />
           )
         }
         ListFooterComponent={
@@ -342,12 +349,12 @@ export default function FavoritesScreen() {
                 </Text>
               </>
             ) : items.length > 0 ? (
-              // TODO(Kế hoạch bữa ăn): nối API thêm món vào kế hoạch, bỏ comingSoon().
+              // Màn chọn món của tab Kế hoạch lấy danh sách từ chính Yêu thích.
               <ActionButton
                 title="Thêm món vào kế hoạch"
                 variant="secondary"
                 icon={icons.calendarGreen}
-                onPress={comingSoon}
+                onPress={() => router.navigate('/meal-plan')}
               />
             ) : null}
           </View>
@@ -444,7 +451,8 @@ function FeaturedCard({ item, isOffline, onOpen, onUnsave }: CardProps & { onUns
 }
 
 // Các thẻ còn lại: ảnh nhỏ bên trái, nguồn và tên món bên phải.
-function CompactCard({ item, isOffline, onOpen }: CardProps) {
+function CompactCard({ item, isOffline, onOpen, onUnsave }: CardProps & { onUnsave: () => void }) {
+  const unsaveBlocked = item.favoriteId === null;
   return (
     <Pressable
       onPress={onOpen}
@@ -460,6 +468,17 @@ function CompactCard({ item, isOffline, onOpen }: CardProps) {
         </Text>
         {isOffline ? <Text style={styles.offlineLabel}>Bản lưu ngoại tuyến</Text> : null}
       </View>
+      <Pressable
+        onPress={onUnsave}
+        hitSlop={8}
+        accessibilityRole="button"
+        accessibilityLabel={`Bỏ lưu ${item.title}`}
+        accessibilityState={{ disabled: unsaveBlocked }}
+        accessibilityHint={unsaveBlocked ? NEED_NETWORK_TO_UNSAVE : undefined}
+        style={[styles.unsaveButton, unsaveBlocked ? styles.blocked : null]}
+      >
+        <Text style={styles.unsaveText}>Bỏ lưu</Text>
+      </Pressable>
     </Pressable>
   );
 }
@@ -588,6 +607,7 @@ const styles = StyleSheet.create({
   unsaveText: { fontFamily: fonts.regular, fontSize: 11, color: colors.textMid },
 
   compactCard: {
+    alignItems: 'center',
     flexDirection: 'row',
     gap: 13,
     padding: 10,
