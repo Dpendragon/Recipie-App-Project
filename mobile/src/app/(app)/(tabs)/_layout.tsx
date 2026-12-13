@@ -6,8 +6,24 @@ import { appColors } from '@/constants/theme';
 export default function TabsLayout() {
   return (
     <Tabs screenOptions={{ headerShown: false, tabBarActiveTintColor: appColors.primary }}>
-      <Tabs.Screen name="index" options={{ title: 'Trang chủ' }} />
-      <Tabs.Screen name="favorites" options={{ title: 'Yêu thích' }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Trang chủ',
+          tabBarIcon: ({ focused }) => (
+            <Icon icon={focused ? icons.tabHomeActive : icons.tabHome} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="favorites"
+        options={{
+          title: 'Yêu thích',
+          tabBarIcon: ({ focused }) => (
+            <Icon icon={focused ? icons.tabHeartActive : icons.tabHeart} />
+          ),
+        }}
+      />
       <Tabs.Screen
         name="meal-plan"
         options={{

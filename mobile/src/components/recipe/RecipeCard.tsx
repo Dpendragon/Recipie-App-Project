@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { useState, type PropsWithChildren } from 'react';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Icon } from '@/components/common/Icon';
 import { icons } from '@/constants/assets';
@@ -35,9 +35,7 @@ export function RecipeCard({ recipe, variant = 'compact', onPress }: Props) {
         accessibilityLabel={label}
         style={[cardStyles.card, cardStyles.cardCarousel]}
       >
-        <RecipeImage key={uri} uri={uri} style={cardStyles.imageCarousel}>
-          <HeartBadge active={recipe.isFavorite} small />
-        </RecipeImage>
+        <RecipeImage key={uri} uri={uri} style={cardStyles.imageCarousel} />
         <Text style={styles.carouselTitle} numberOfLines={2}>
           {recipe.title}
         </Text>
@@ -75,9 +73,7 @@ export function RecipeCard({ recipe, variant = 'compact', onPress }: Props) {
     >
       {isLarge ? (
         <>
-          <RecipeImage key={uri} uri={uri} style={cardStyles.imageLarge}>
-            <HeartBadge active={recipe.isFavorite} />
-          </RecipeImage>
+          <RecipeImage key={uri} uri={uri} style={cardStyles.imageLarge} />
           <View style={styles.bodyLarge}>{textBlock}</View>
         </>
       ) : (
@@ -91,7 +87,7 @@ export function RecipeCard({ recipe, variant = 'compact', onPress }: Props) {
 }
 
 // Ảnh món. Chưa có ảnh hoặc ảnh lỗi thì hiện khung xanh nhạt với biểu tượng dao nĩa.
-function RecipeImage({ uri, style, children }: PropsWithChildren<{ uri: string | null; style: StyleProp<ViewStyle> }>) {
+function RecipeImage({ uri, style }: { uri: string | null; style: StyleProp<ViewStyle> }) {
   const [failed, setFailed] = useState(false);
   return (
     <View style={[styles.imageBox, style]}>
@@ -105,23 +101,6 @@ function RecipeImage({ uri, style, children }: PropsWithChildren<{ uri: string |
       ) : (
         <Icon icon={icons.utensils} />
       )}
-      {children}
-    </View>
-  );
-}
-
-// Nút tim tròn ở góc ảnh
-function HeartBadge({ active, small = false }: { active: boolean; small?: boolean }) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={active ? 'Đã yêu thích' : 'Chưa yêu thích'}
-      style={[styles.heart, small ? styles.heartSmall : null]}
-    >
-      <Icon
-        icon={active ? icons.heartFilled : icons.heart}
-        style={small ? { width: 15, height: 15 } : undefined}
-      />
     </View>
   );
 }
@@ -133,18 +112,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     backgroundColor: colors.softGreen,
   },
-  heart: {
-    position: 'absolute',
-    top: 10,
-    right: 10,
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: colors.white,
-  },
-  heartSmall: { top: 8, right: 8, width: 30, height: 30, borderRadius: 15 },
 
   bodyLarge: { paddingHorizontal: 6, paddingTop: 12, paddingBottom: 6 },
   bodyCompact: { flex: 1 },
