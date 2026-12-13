@@ -51,7 +51,9 @@ export default function ShoppingScreen() {
   const [boughtCollapsed, setBoughtCollapsed] = useState(false);
   const hasLoadedOnce = useRef(false);
 
-  const load = useCallback(async () => {
+  // silent: lần tải nền khi quay lại tab thì không bật Alert (tránh hiện mỗi
+  // lần chuyển tab lúc mất mạng); kéo để làm mới vẫn báo lỗi.
+  const load = useCallback(async (silent = false) => {
     try {
       const data = await getShoppingItems();
       setItems(data);
@@ -60,6 +62,7 @@ export default function ShoppingScreen() {
     } catch (error) {
       // Đã có dữ liệu thì giữ nguyên trên màn hình, chỉ báo lỗi.
       if (hasLoadedOnce.current) {
+        if (silent) return;
         Alert.alert('Không tải được danh sách', getApiErrorMessage(error));
       } else {
         setLoadError(getApiErrorMessage(error));
@@ -71,7 +74,7 @@ export default function ShoppingScreen() {
   // Tải lại mỗi lần mở tab, vì dòng có thể được thêm từ màn chi tiết công thức.
   useFocusEffect(
     useCallback(() => {
-      load();
+      load(true);
     }, [load]),
   );
 
