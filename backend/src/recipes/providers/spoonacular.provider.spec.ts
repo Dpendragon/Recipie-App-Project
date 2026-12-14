@@ -359,8 +359,8 @@ describe('SpoonacularProvider', () => {
         imageUrl: null,
         servings: 1, // servings <= 0 thì coi như 1 khẩu phần
         readyInMinutes: null,
-        diets: null, // mảng rỗng -> null
-        dishTypes: null, // không phải mảng -> null
+        diets: [], // mảng rỗng giữ nguyên là mảng rỗng
+        dishTypes: [], // không phải mảng -> mảng rỗng
         steps: [],
         ingredients: [],
         nutrition: null,
