@@ -30,6 +30,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         email: true,
         name: true,
         avatarUrl: true,
+        role: true,
         createdAt: true,
         resetVersion: true,
         deletedAt: true,
@@ -47,11 +48,13 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     }
 
     // req.user chỉ chứa các trường công khai.
+    // role đọc từ DB mỗi request (không ghi vào JWT) nên đổi vai trò có hiệu lực ngay.
     return {
       id: user.id,
       email: user.email,
       name: user.name,
       avatarUrl: user.avatarUrl,
+      role: user.role,
       createdAt: user.createdAt,
     };
   }

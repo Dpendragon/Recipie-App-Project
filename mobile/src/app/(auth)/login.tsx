@@ -49,8 +49,8 @@ export default function LoginScreen() {
     // Gọi API đăng nhập.
     setSubmitting(true);
     try {
-      const { accessToken } = await login({ email: email.trim(), password });
-      await signIn(accessToken, remember);
+      const { accessToken, user } = await login({ email: email.trim(), password });
+      await signIn(accessToken, remember, user.role);
     } catch (error) {
       if (isAxiosError(error) && error.response?.status === 401) {
         setWrongLogin(true);

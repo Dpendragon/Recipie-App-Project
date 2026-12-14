@@ -7,6 +7,7 @@ import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtStrategy } from './strategies/jwt.strategy';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
+import { RolesGuard } from './guards/roles.guard';
 import { MailerModule } from '../mailer/mailer.module';
 
 @Module({
@@ -39,6 +40,13 @@ import { MailerModule } from '../mailer/mailer.module';
     {
       provide: APP_GUARD,
       useClass: JwtAuthGuard,
+    },
+
+    // Đăng ký NGAY SAU JwtAuthGuard: guard toàn cục chạy theo thứ tự khai báo,
+    // nên lúc kiểm tra vai trò thì req.user đã có.
+    {
+      provide: APP_GUARD,
+      useClass: RolesGuard,
     },
   ],
 })

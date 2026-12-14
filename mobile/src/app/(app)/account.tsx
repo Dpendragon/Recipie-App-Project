@@ -57,9 +57,25 @@ const MENU: MenuItem[] = [
   },
 ];
 
+// Chỉ hiện với tài khoản ADMIN.
+const ADMIN_MENU: MenuItem[] = [
+  {
+    title: 'Quản lý người dùng',
+    subtitle: 'Tìm tài khoản, cấp hoặc gỡ quyền quản trị',
+    icon: icons.users,
+    href: '/admin/users',
+  },
+  {
+    title: 'Kiểm duyệt đánh giá',
+    subtitle: 'Xem đánh giá mới và xoá nội dung vi phạm',
+    icon: icons.shieldCheck,
+    href: '/admin/reviews',
+  },
+];
+
 export default function AccountScreen() {
   const router = useRouter();
-  const { signOut } = useAuth();
+  const { signOut, isAdmin, syncRole } = useAuth();
   const [user, setUser] = useState<User | null>(null);
   // null = không sửa tên; chuỗi = đang sửa với giá trị trong ô nhập.
   const [nameDraft, setNameDraft] = useState<string | null>(null);
@@ -72,13 +88,16 @@ export default function AccountScreen() {
     let active = true;
     getProfile()
       .then((profile) => {
-        if (active) setUser(profile);
+        if (!active) return;
+        setUser(profile);
+        // Vai trò có thể vừa bị admin khác đổi: đồng bộ để ẩn/hiện mục Quản trị.
+        syncRole(profile.role);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, []);
+  }, [syncRole]);
 
   const goBack = () => {
     if (router.canGoBack()) router.back();
@@ -217,30 +236,14 @@ export default function AccountScreen() {
           </View>
         ) : null}
 
-        <View style={styles.menu}>
-          {MENU.map((item, index) => (
-            <Pressable
-              key={item.title}
-              onPress={() => router.push(item.href)}
-              accessibilityRole="button"
-              accessibilityLabel={item.title}
-              style={({ pressed }) => [
-                styles.row,
-                index > 0 ? styles.rowDivider : null,
-                pressed ? styles.rowPressed : null,
-              ]}
-            >
-              <View style={styles.rowIcon}>
-                <Icon icon={item.icon} style={styles.rowIconImage} />
-              </View>
-              <View style={styles.rowText}>
-                <Text style={styles.rowTitle}>{item.title}</Text>
-                <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
-              </View>
-              <Icon icon={icons.chevronRight} style={styles.chevron} />
-            </Pressable>
-          ))}
-        </View>
+        <MenuList items={MENU} onOpen={(href) => router.push(href)} />
+
+        {isAdmin ? (
+          <>
+            <Text style={styles.sectionTitle}>Quản trị</Text>
+            <MenuList items={ADMIN_MENU} onOpen={(href) => router.push(href)} />
+          </>
+        ) : null}
 
         <View style={styles.signOut}>
           <ActionButton title="Đăng xuất" variant="danger" onPress={confirmSignOut} />
@@ -250,8 +253,43 @@ export default function AccountScreen() {
   );
 }
 
+function MenuList({ items, onOpen }: { items: MenuItem[]; onOpen: (href: Href) => void }) {
+  return (
+    <View style={styles.menu}>
+      {items.map((item, index) => (
+        <Pressable
+          key={item.title}
+          onPress={() => onOpen(item.href)}
+          accessibilityRole="button"
+          accessibilityLabel={item.title}
+          style={({ pressed }) => [
+            styles.row,
+            index > 0 ? styles.rowDivider : null,
+            pressed ? styles.rowPressed : null,
+          ]}
+        >
+          <View style={styles.rowIcon}>
+            <Icon icon={item.icon} style={styles.rowIconImage} />
+          </View>
+          <View style={styles.rowText}>
+            <Text style={styles.rowTitle}>{item.title}</Text>
+            <Text style={styles.rowSubtitle}>{item.subtitle}</Text>
+          </View>
+          <Icon icon={icons.chevronRight} style={styles.chevron} />
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  sectionTitle: {
+    marginTop: 24,
+    fontFamily: fonts.semiBold,
+    fontSize: 13,
+    color: colors.textMid,
+  },
   scroll: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 32 },
 
   profile: {
