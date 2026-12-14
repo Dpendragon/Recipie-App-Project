@@ -20,6 +20,11 @@ export class MailerService {
   // Gửi email chứa mã OTP.
   async sendOtpEmail(to: string, otp: string, expiresInMinutes: number): Promise<void> {
     if (!this.apiKey || !this.senderEmail) {
+      // Production không được ghi mã OTP ra log: ai đọc được log sẽ đặt lại
+      // được mật khẩu của người khác. Ném lỗi để nơi gọi xử lý như gửi thất bại.
+      if (this.config.get<string>('NODE_ENV') === 'production') {
+        throw new Error('Chưa cấu hình Brevo (BREVO_API_KEY, MAIL_FROM_EMAIL), không gửi được email OTP');
+      }
       this.logger.warn(`[DEV - chưa cấu hình Brevo] Mã OTP của ${to} là: ${otp}`);
       return;
     }
