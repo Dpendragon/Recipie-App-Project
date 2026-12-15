@@ -652,7 +652,9 @@ describe('Swagger (integration, Nhóm 6)', () => {
       // Bỏ phần decorator @Api...(...) trong controller để không tự khớp chính nó.
       const corpus = files
         .map((f) => {
-          const text = readFileSync(f, 'utf8');
+          // Chuẩn hoá CRLF -> LF: checkout trên Windows (core.autocrlf) có CRLF,
+          // khi đó regex bên dưới không khớp và decorator không bị bỏ.
+          const text = readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
           return f.endsWith('.controller.ts')
             ? text.replace(/@Api\w*\([\s\S]*?\n {2}\)\n/g, '')
             : text;
@@ -664,6 +666,13 @@ describe('Swagger (integration, Nhóm 6)', () => {
         'Validation failed (numeric string is expected)',
         TOO_LARGE_MESSAGE,
         /^Mã xác nhận không đúng\. Bạn còn \d lần thử$/,
+        // parseDateOnly(value, field) trong meal-plan/meal-plan.utils.ts:
+        // `${field} không hợp lệ (ngày không tồn tại)`, field là from/to (findRange)
+        // hoặc Ngày (create) trong meal-plan/meal-plan.service.ts.
+        /^(from|to|Ngày) không hợp lệ \(ngày không tồn tại\)$/,
+        // meal-plan/meal-plan.service.ts (findRange):
+        // `Chỉ xem được tối đa ${MAX_RANGE_DAYS} ngày mỗi lần`.
+        /^Chỉ xem được tối đa \d+ ngày mỗi lần$/,
       ];
 
       const messages = new Set<string>();
