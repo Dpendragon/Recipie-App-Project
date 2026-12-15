@@ -1,0 +1,34 @@
+{
+  "//": [
+    "Jest config cho Supertest Integration Test (database recipe_it, container recipe-it-db).",
+    "Giống jest.config.ts (transform, moduleNameMapper cho Prisma Client sinh ra) nhưng chỉ chạy *.int-spec.ts trong test/integration.",
+    "tsconfig.json không khai báo paths nên không cần pathsToModuleNameMapper.",
+    "Unit test (npm test) dùng testRegex .*\\.spec\\.ts$ nên không chạy nhầm các file này.",
+    "Chạy từ thư mục backend: node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config test/jest-integration.json --runInBand",
+    "ts-jest chạy plugin @nestjs/swagger (helpers/swagger-plugin.transformer.cjs, giống nest-cli.json) để tài liệu Swagger trong test giống bản nest build."
+  ],
+  "moduleFileExtensions": ["js", "json", "ts"],
+  "rootDir": "..",
+  "roots": ["<rootDir>/test/integration"],
+  "testRegex": ".*\\.int-spec\\.ts$",
+  "transform": {
+    "^.+\\.(t|j)s$": [
+      "ts-jest",
+      {
+        "astTransformers": {
+          "before": [
+            "<rootDir>/test/integration/helpers/swagger-plugin.transformer.cjs"
+          ]
+        }
+      }
+    ]
+  },
+  "moduleNameMapper": {
+    "^(\\.{1,2}/.*)\\.js$": "$1"
+  },
+  "setupFiles": ["<rootDir>/test/integration/setup-env.ts"],
+  "testEnvironment": "node",
+  "coverageDirectory": "./coverage-integration",
+  "maxWorkers": 1,
+  "testTimeout": 30000
+}
