@@ -1,6 +1,7 @@
 import { NestFactory } from '@nestjs/core';
 import { ValidationPipe } from '@nestjs/common';
 import { AppModule } from './app.module';
+import { setupSwagger } from './swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -13,6 +14,11 @@ async function bootstrap() {
   );
 
   app.enableShutdownHooks();
+
+  // Tài liệu API chỉ bật khi được yêu cầu rõ ràng (mặc định tắt).
+  if (process.env.SWAGGER_ENABLED === 'true') {
+    setupSwagger(app);
+  }
 
   await app.listen(process.env.PORT ?? 3000);
 }

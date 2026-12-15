@@ -11,7 +11,9 @@ import {
   Post,
   Query,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { ApiJwt } from '../common/swagger/api-error.decorators';
 import { CreateShoppingItemDto } from './dto/create-shopping-item.dto';
 import { FromRecipeQueryDto } from './dto/from-recipe-query.dto';
 import { UpdateShoppingItemDto } from './dto/update-shopping-item.dto';
@@ -21,6 +23,8 @@ import { ShoppingItemsService } from './shopping-items.service';
 type AuthUser = { id: number };
 
 // Tất cả route ở đây đều cần JWT (JwtAuthGuard là guard toàn cục).
+@ApiTags('Shopping Items')
+@ApiJwt()
 @Controller('shopping-items')
 export class ShoppingItemsController {
   constructor(private readonly shoppingItemsService: ShoppingItemsService) {}
