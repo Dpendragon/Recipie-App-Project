@@ -288,7 +288,11 @@ describe('LocalDbProvider — search & popular', () => {
       // Assert
       expect(prismaMock.recipeReview.groupBy).toHaveBeenCalledWith({
         by: ['recipeId'],
-        where: { source: RecipeSource.LOCAL, recipeId: { in: ['1', '2'] } },
+        where: {
+          source: RecipeSource.LOCAL,
+          recipeId: { in: ['1', '2'] },
+          user: { deletedAt: null },
+        },
         _avg: { rating: true },
         _count: { _all: true },
       });
@@ -370,7 +374,9 @@ describe('LocalDbProvider — search & popular', () => {
         _count: { _all: true },
       });
       expect(prismaMock.recipeReview.groupBy).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { source: RecipeSource.LOCAL } }),
+        expect.objectContaining({
+          where: { source: RecipeSource.LOCAL, user: { deletedAt: null } },
+        }),
       );
     });
 

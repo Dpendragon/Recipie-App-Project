@@ -301,6 +301,9 @@ export class LocalDbProvider implements RecipeProvider {
       where: {
         source: RecipeSource.LOCAL,
         ...(recipeIds && { recipeId: { in: recipeIds.map(String) } }),
+        // Bỏ qua đánh giá của người dùng đã xoá mềm, giống
+        // ReviewsService.getRatingSummary (màn chi tiết).
+        user: { deletedAt: null },
       },
       _avg: { rating: true },
       _count: { _all: true },
