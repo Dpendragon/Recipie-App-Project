@@ -1,0 +1,1 @@
+File văn bản dùng cho case ME02: upload sai định dạng phải bị từ chối.

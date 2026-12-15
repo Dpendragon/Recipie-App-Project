@@ -1,6 +1,8 @@
 # CI/CD cho Recipe App.
 #  - CI: mỗi Pull Request và mỗi lần push vào main đều chạy lint, build, unit test
 #    cho backend và lint, typecheck cho mobile.
+#  - Integration: chạy Supertest Integration Test của backend trên MySQL tạm
+#    (database recipe_it) dựng ngay trong job, không dùng database hay server chung.
 #  - Docker: Pull Request thì build thử image backend; push vào main thì build và
 #    đẩy image lên GitHub Container Registry (ghcr.io).
 #  - CD: khi push vào main (tức là sau khi merge PR) và các job trên xanh, gọi
@@ -59,6 +61,152 @@ jobs:
           path: backend/coverage
           if-no-files-found: ignore
 
+  # Integration Test (backend/test/integration) trên MySQL 8.4 tạm, giống container
+  # recipe-it-db ở máy dev. Các lớp chặn trong test/integration/env.ts chỉ chấp nhận
+  # database recipe_it trên 127.0.0.1:3307, nên job dựng đúng cấu hình đó.
+  # - Mật khẩu và secret sinh ngẫu nhiên trong job và được mask, không dùng GitHub
+  #   Secrets, không ghi vào repo hay log.
+  # - Không đọc backend/.env; dịch vụ ngoài (Brevo, Spoonacular, Cloudinary) được thay
+  #   bằng fake và fetch ra ngoài bị chặn trong test.
+  backend-integration:
+    name: backend-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      IT_CONTAINER: recipe-it-db
+      IT_ENV_FILE: test/integration/.env.integration
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      # backend/.env không bao giờ được dùng trong CI. .env.integration chỉ được dựng
+      # bên dưới bằng giá trị sinh ngẫu nhiên; bản có sẵn trong repo (nếu lỡ commit) bị bỏ.
+      - name: Kiểm tra không có file env thật
+        run: |
+          if [ -e .env ]; then
+            echo "::error::backend/.env không được có trong repo/CI."
+            exit 1
+          fi
+          if [ -e "$IT_ENV_FILE" ]; then
+            echo "::warning::$IT_ENV_FILE có trong repo, sẽ bị ghi đè. Không nên commit file này."
+          fi
+
+      - name: Cài thư viện
+        run: npm ci
+
+      - name: Sinh Prisma Client
+        run: npx prisma generate
+
+      # Mask TRƯỚC khi ghi vào GITHUB_ENV để giá trị không bao giờ hiện trong log.
+      - name: Sinh mật khẩu và secret tạm
+        run: |
+          for name in IT_DB_PASSWORD IT_DB_ROOT_PASSWORD IT_JWT_SECRET IT_RESET_TOKEN_SECRET; do
+            value="$(openssl rand -hex 32)"
+            echo "::add-mask::$value"
+            echo "$name=$value" >> "$GITHUB_ENV"
+          done
+
+      # Mật khẩu truyền qua biến môi trường (docker run -e TÊN không kèm giá trị),
+      # không nằm trên dòng lệnh. Dữ liệu trên tmpfs, mất khi xoá container.
+      - name: Khởi động MySQL recipe_it (127.0.0.1:3307)
+        env:
+          MYSQL_ROOT_PASSWORD: ${{ env.IT_DB_ROOT_PASSWORD }}
+          MYSQL_PASSWORD: ${{ env.IT_DB_PASSWORD }}
+        run: |
+          docker run -d --name "$IT_CONTAINER" \
+            -p 127.0.0.1:3307:3306 \
+            --tmpfs /var/lib/mysql:rw,size=1g \
+            -e MYSQL_DATABASE=recipe_it \
+            -e MYSQL_USER=recipe_it \
+            -e MYSQL_PASSWORD \
+            -e MYSQL_ROOT_PASSWORD \
+            mysql:8.4 > /dev/null
+          # Ping qua TCP chỉ thành công khi server chính đã chạy (server tạm lúc khởi
+          # tạo của image không mở cổng TCP).
+          for i in $(seq 1 90); do
+            if docker exec "$IT_CONTAINER" sh -c \
+              'mysqladmin ping -h127.0.0.1 -uroot -p"$MYSQL_ROOT_PASSWORD" --silent' \
+              > /dev/null 2>&1; then
+              echo "MySQL sẵn sàng sau ${i}s."
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::MySQL không sẵn sàng sau 90s."
+          docker logs "$IT_CONTAINER" 2>&1 | tail -n 50
+          exit 1
+
+      - name: Xác minh database recipe_it
+        run: |
+          db="$(docker exec "$IT_CONTAINER" sh -c \
+            'mysql -h127.0.0.1 -urecipe_it -p"$MYSQL_PASSWORD" -N -e "SELECT DATABASE()" recipe_it' \
+            2> /dev/null)"
+          if [ "$db" != "recipe_it" ]; then
+            echo "::error::Không kết nối được database recipe_it bằng user recipe_it."
+            exit 1
+          fi
+          echo "Đã kết nối database: $db"
+
+      # Mật khẩu dạng hex nên dùng thẳng trong DATABASE_URL được.
+      - name: Tạo test/integration/.env.integration
+        run: |
+          umask 077
+          cat > "$IT_ENV_FILE" <<EOF
+          DATABASE_HOST=127.0.0.1
+          DATABASE_PORT=3307
+          DATABASE_USER=recipe_it
+          DATABASE_PASSWORD=${IT_DB_PASSWORD}
+          DATABASE_NAME=recipe_it
+          DATABASE_URL=mysql://recipe_it:${IT_DB_PASSWORD}@127.0.0.1:3307/recipe_it
+          JWT_SECRET=${IT_JWT_SECRET}
+          JWT_EXPIRES_IN=1h
+          RESET_TOKEN_SECRET=${IT_RESET_TOKEN_SECRET}
+          EOF
+          echo "Đã tạo $IT_ENV_FILE với các key: $(cut -d= -f1 "$IT_ENV_FILE" | tr '\n' ' ')"
+
+      # prisma.config.ts này tự kiểm tra lại cấu hình và chỉ chạy trên recipe_it.
+      - name: Chạy migration
+        run: npx prisma migrate deploy --config test/integration/prisma.config.ts
+
+      - name: Integration test
+        run: >-
+          node --experimental-vm-modules ./node_modules/jest/bin/jest.js
+          --config test/jest-integration.json --runInBand --ci
+
+      # Test tự dọn dữ liệu (resetDatabase); kiểm tra lại để phát hiện test để rác.
+      - name: Kiểm tra dữ liệu đã được dọn
+        run: |
+          total="$(docker exec "$IT_CONTAINER" sh -c \
+            'mysql -h127.0.0.1 -urecipe_it -p"$MYSQL_PASSWORD" -N -e "
+              SELECT (SELECT COUNT(*) FROM users) + (SELECT COUNT(*) FROM recipes)
+                + (SELECT COUNT(*) FROM recipe_ingredients) + (SELECT COUNT(*) FROM recipe_reviews)
+                + (SELECT COUNT(*) FROM favorites) + (SELECT COUNT(*) FROM meal_plan_entries)
+                + (SELECT COUNT(*) FROM shopping_items) + (SELECT COUNT(*) FROM ingredients)
+                + (SELECT COUNT(*) FROM ingredient_nutrition) + (SELECT COUNT(*) FROM password_reset_otps)
+            " recipe_it' 2> /dev/null)"
+          if [ "$total" != "0" ]; then
+            echo "::error::Còn ${total:-?} dòng dữ liệu sau integration test."
+            exit 1
+          fi
+          echo "10 bảng nghiệp vụ đều trống."
+
+      # Container và file env chỉ tồn tại trên runner tạm của GitHub.
+      - name: Dọn MySQL tạm và file env
+        if: always()
+        run: |
+          rm -f "$IT_ENV_FILE"
+          docker rm -f -v "$IT_CONTAINER" > /dev/null 2>&1 || true
+
   mobile:
     name: mobile
     runs-on: ubuntu-latest
@@ -86,7 +234,8 @@ jobs:
 
   docker:
     name: docker
-    needs: backend
+    # Chỉ build/đẩy image khi cả unit test và integration test đều xanh.
+    needs: [backend, backend-integration]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -123,7 +272,7 @@ jobs:
 
   deploy:
     name: deploy (Render)
-    needs: [backend, mobile, docker]
+    needs: [backend, backend-integration, mobile, docker]
     # Chỉ deploy khi code đã vào main, không deploy ở Pull Request.
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest

@@ -12,10 +12,22 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { MulterOptions } from '@nestjs/platform-express/multer/interfaces/multer-options.interface';
 import type { Response } from 'express';
 import { memoryStorage } from 'multer';
-import { MediaService } from './media.service';
+import { ApiErrorResponse, ApiJwt } from '../common/swagger/api-error.decorators';
+import {
+  MediaService,
+  NOT_CONFIGURED_MESSAGE,
+  UPLOAD_FAILED_MESSAGE,
+} from './media.service';
 
 // POST /media/images: nhận ảnh rồi trả URL để mobile lưu vào
 // recipes.image_url hoặc users.avatar_url. Ảnh chỉ đi qua bộ nhớ, không ghi đĩa
@@ -54,10 +66,60 @@ export class ImageTooLargeFilter implements ExceptionFilter {
   }
 }
 
+@ApiTags('Media')
+@ApiJwt()
 @Controller('media')
 export class MediaController {
   constructor(private readonly mediaService: MediaService) {}
 
+  @ApiOperation({
+    summary: 'Tải ảnh lên',
+    description:
+      'Gửi multipart/form-data, trường `file`. Trả URL để dùng làm imageUrl (công thức) hoặc avatarUrl (hồ sơ).',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: `JPEG, PNG hoặc WebP, tối đa ${MAX_IMAGE_MB} MB.`,
+        },
+      },
+    },
+  })
+  @ApiCreatedResponse({
+    description: 'URL ảnh đã tải lên.',
+    schema: {
+      type: 'object',
+      required: ['url'],
+      properties: {
+        url: {
+          type: 'string',
+          format: 'uri',
+          example: 'https://res.cloudinary.com/demo/image/upload/v1/recipe-app/abc.jpg',
+        },
+      },
+    },
+  })
+  @ApiErrorResponse(
+    400,
+    'Thiếu file, sai định dạng hoặc quá dung lượng.',
+    { summary: 'Không gửi file', message: MISSING_FILE_MESSAGE },
+    { summary: 'Sai định dạng', message: WRONG_TYPE_MESSAGE },
+    { summary: 'Quá dung lượng', message: TOO_LARGE_MESSAGE },
+  )
+  @ApiErrorResponse(502, 'Dịch vụ lưu ảnh trả lỗi hoặc không phản hồi.', {
+    summary: 'Tải lên thất bại',
+    message: UPLOAD_FAILED_MESSAGE,
+  })
+  @ApiErrorResponse(503, 'Server chưa cấu hình dịch vụ ảnh.', {
+    summary: 'Chưa cấu hình',
+    message: NOT_CONFIGURED_MESSAGE,
+  })
   @Post('images')
   @UseFilters(ImageTooLargeFilter)
   @UseInterceptors(FileInterceptor('file', imageUploadOptions))

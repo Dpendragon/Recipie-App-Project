@@ -1,3 +1,4 @@
+import { ApiHideProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
@@ -14,6 +15,10 @@ import { LOCAL_MAX_CANDIDATES } from '../recipes.constants';
 
 // Query của GET /recipes/search
 export class SearchRecipeDto {
+  @ApiPropertyOptional({
+    description: 'Tên món (tìm gần đúng). Bắt buộc có `name` hoặc `ingredients`.',
+    example: 'trứng chiên',
+  })
   @IsOptional()
   @Transform(({ value }) =>
     typeof value === 'string' ? value.trim() || undefined : value,
@@ -22,6 +27,11 @@ export class SearchRecipeDto {
   @MaxLength(100, { message: 'Tên món tối đa 100 ký tự' })
   name?: string;
 
+  // Chỉ ẩn khỏi tài liệu, validation không đổi. Swagger UI cần một ô chuỗi "a,b"
+  // (giống mobile gửi), nhưng plugin sinh metadata của MẢNG (maxItems,
+  // default []) và không ghi đè được. Tham số được khai lại bằng @ApiQuery ở
+  // RecipesController.search.
+  @ApiHideProperty()
   @Transform(({ value }) =>
     typeof value === 'string'
       ? [
@@ -57,6 +67,13 @@ export class SearchRecipeDto {
   })
   type?: string;
 
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: 20,
+    default: 10,
+    description: 'Số món tối đa trả về.',
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'limit phải là số nguyên' })
@@ -64,6 +81,11 @@ export class SearchRecipeDto {
   @Max(20, { message: 'limit tối đa là 20' })
   limit: number = 10;
 
+  @ApiPropertyOptional({
+    type: 'integer',
+    description: 'Lấy từ meta.nextCursor của trang trước. Bỏ trống ở trang đầu.',
+    example: 10,
+  })
   @IsOptional()
   @Type(() => Number)
   @IsInt({ message: 'cursor phải là số nguyên' })

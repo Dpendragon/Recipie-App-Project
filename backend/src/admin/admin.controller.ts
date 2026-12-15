@@ -10,7 +10,9 @@ import {
   Patch,
   Query,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 import { CurrentUser } from '../common/decorators/current-user.decorator';
+import { ApiAdminOnly } from '../common/swagger/api-error.decorators';
 import { Roles } from '../common/decorators/roles.decorator';
 import { PaginationQueryDto } from '../common/dto/pagination.dto';
 import { Role } from '../generated/prisma/enums';
@@ -20,6 +22,8 @@ import { AdminUsersQueryDto, UpdateUserRoleDto } from './dto/admin-query.dto';
 type AuthUser = { id: number };
 
 // Toàn bộ controller chỉ dành cho ADMIN. Token USER gọi vào nhận 403.
+@ApiTags('Admin')
+@ApiAdminOnly()
 @Roles(Role.ADMIN)
 @Controller('admin')
 export class AdminController {

@@ -1,4 +1,7 @@
-import { PartialType } from '@nestjs/mapped-types';
+// PartialType của @nestjs/swagger giữ nguyên hành vi của @nestjs/mapped-types
+// (validation, transform) và chép thêm metadata Swagger, nếu không Swagger
+// sẽ thấy DTO này rỗng.
+import { PartialType } from '@nestjs/swagger';
 import { CreateRecipeDto } from './create-recipe.dto';
 
 /**
