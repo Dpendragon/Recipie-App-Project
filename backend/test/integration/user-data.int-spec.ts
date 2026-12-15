@@ -931,8 +931,8 @@ describe('Dữ liệu người dùng (integration, Nhóm 5)', () => {
         imageUrl: null,
         servings: 2,
         readyInMinutes: 20,
-        diets: null,
-        dishTypes: null,
+        diets: [],
+        dishTypes: [],
         steps: [],
         videoUrl: null,
         ingredients: [

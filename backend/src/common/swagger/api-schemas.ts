@@ -264,8 +264,8 @@ export const API_SCHEMAS = {
       imageUrl: nullable({ type: 'string', example: 'https://res.cloudinary.com/demo/image/upload/trung.jpg' }),
       servings: { type: 'integer', example: 2 },
       readyInMinutes: nullable({ type: 'integer', example: 15 }),
-      diets: nullable({ type: 'array', items: { type: 'string' }, example: ['vegetarian'] }),
-      dishTypes: nullable({ type: 'array', items: { type: 'string' }, example: ['main course'] }),
+      diets: { type: 'array', items: { type: 'string' }, example: ['vegetarian'] },
+      dishTypes: { type: 'array', items: { type: 'string' }, example: ['main course'] },
       steps: {
         type: 'array',
         items: { type: 'string' },

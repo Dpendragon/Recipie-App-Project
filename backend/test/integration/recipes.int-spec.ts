@@ -311,8 +311,8 @@ describe('Recipes (integration, Nhóm 4)', () => {
 
       expect(body).toMatchObject({
         readyInMinutes: null,
-        diets: null,
-        dishTypes: null,
+        diets: [],
+        dishTypes: [],
         imageUrl: null,
         videoUrl: null,
         nutrition: null,
